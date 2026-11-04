@@ -2,6 +2,9 @@ package com.malagel.viewy.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -147,6 +150,49 @@ class ResponsiveLayoutTest(private val width: Int, private val height: Int, priv
         compose.onNodeWithContentDescription(back).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription(close).performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(setOf("documentation", "back", "close"), actions) }
+    }
+
+    @Test fun completeDocumentationScrollsWithFixedHeaderAccessibleMathAndBack() {
+        var light by mutableStateOf(false)
+        var back = ""
+        var title = ""
+        var lastParagraph = ""
+        var pixelsPerDp = 1f
+        var returned = false
+        val descriptions = mutableListOf<String>()
+        content {
+            back = stringResource(R.string.back)
+            title = stringResource(R.string.tutorial_how_it_works)
+            lastParagraph = stringResource(R.string.documentation_p_done)
+            pixelsPerDp = LocalDensity.current.density
+            val equations = methodDocumentation(MeasurementMethod.KNOWN_OBJECT_HEIGHT)!!.blocks
+                .filterIsInstance<DocumentationBlock.Equation>()
+            val labels = equations.map { stringResource(it.description) } + listOf(
+                stringResource(R.string.documentation_geometry_between),
+                stringResource(R.string.documentation_geometry_above),
+                stringResource(R.string.documentation_geometry_below),
+                stringResource(R.string.documentation_elevation_triangle),
+            )
+            SideEffect { descriptions.clear(); descriptions.addAll(labels) }
+            MaterialTheme(colorScheme = if (light) lightColorScheme() else darkColorScheme()) {
+                MethodDocumentationScreen(MeasurementMethod.KNOWN_OBJECT_HEIGHT) { returned = true }
+            }
+        }
+        val initialHeader = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+        for (useLight in listOf(false, true)) {
+            compose.runOnIdle { light = useLight }
+            for (description in descriptions.toList()) {
+                val node = compose.onNodeWithContentDescription(description).performScrollTo().assertIsDisplayed()
+                val bounds = node.fetchSemanticsNode().boundsInRoot
+                assertTrue("Illustration/equation exceeds the window", bounds.width / pixelsPerDp <= width + 1)
+                assertTrue("Illustration/equation clipped at the left", bounds.left >= 0)
+            }
+            compose.onNodeWithText(lastParagraph).performScrollTo().assertIsDisplayed()
+            assertEquals(initialHeader, compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot)
+            compose.onNodeWithContentDescription(back).assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription(back).performClick()
+        compose.runOnIdle { assertTrue(returned) }
     }
 
     @Test fun longResultsKeepReadableTextAndScrollableUnitsInSmallContainers() {
