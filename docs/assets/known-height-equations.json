@@ -1,0 +1,15 @@
+{
+  "tangent": {"latex": "\\tan(\\theta)=\\frac{\\text{opposite}}{\\text{adjacent}}", "es": "\\tan(\\theta)=\\frac{\\text{opuesto}}{\\text{adyacente}}"},
+  "top": {"latex": "y_t=D\\tan(\\alpha)"},
+  "bottom": {"latex": "y_b=D\\tan(\\beta)"},
+  "height": {"latex": "H=y_t-y_b"},
+  "substitution": {"latex": "H=D\\tan(\\alpha)-D\\tan(\\beta)"},
+  "factor": {"latex": "H=D\\left(\\tan(\\alpha)-\\tan(\\beta)\\right)"},
+  "distance": {"latex": "\\boxed{D=\\frac{H}{\\tan(\\alpha)-\\tan(\\beta)}}"},
+  "vector": {"latex": "\\vec v=(x,y,z)"},
+  "negative_vector": {"latex": "\\vec v=(-1,0,0)"},
+  "horizontal": {"latex": "r=\\sqrt{x^2+y^2}"},
+  "slope": {"latex": "\\tan(\\theta)=\\frac{z}{r}"},
+  "inverse": {"latex": "\\theta=\\operatorname{atan2}(z,r)"},
+  "elevation": {"latex": "\\boxed{\\theta=\\operatorname{atan2}\\left(z,\\sqrt{x^2+y^2}\\right)}"}
+}
