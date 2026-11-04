@@ -90,10 +90,14 @@ future validated features; they have no selectable methods.
   while content respects system insets and cutouts.
   Documentation slides from the right and fades over 260 ms, reversing on Back;
   covered/moving controls cannot receive input or accessibility focus. Motion follows
-  system animation scaling. The localized, independently scrollable reference currently
-  contains short sections identifying future mathematical explanations and limitations.
-  Resource-backed content supports headings, paragraphs, lists and pre-rendered equation
-  or illustration images offline; full mathematical explanations and assets remain pending.
+  system animation scaling. The localized, independently scrollable article explains
+  the horizontal-distance derivation and sensor-based elevation calculation,
+  retaining the full English
+  original and a faithful Spanish translation. It includes thirteen offline,
+  typeset vector equations, a responsive three-case geometric illustration and an
+  r–z component triangle showing the elevation angle.
+  Headings, emphasized terms, variable lists and spoken mathematical/illustration
+  descriptions support accessible reading.
   Horizontal swipes track the finger between Instructions and Important, then settle
   to a page using distance and fling velocity. Short drags can return to the same page;
   vertical scrolling remains independent. Buttons use a short 220 ms page slide;

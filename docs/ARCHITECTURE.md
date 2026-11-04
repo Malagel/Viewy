@@ -246,24 +246,44 @@ colors while disabled; interaction stays blocked.
 `MethodDocumentationContent` selects resource-backed blocks by `MeasurementMethod`,
 independently of translated titles. Content is created only when documentation is
 mounted. Headings/subheadings, paragraphs, bullet lists and images render in a
-simple vertically scrollable Column with a 720 dp maximum prose width; short documents
-do not need lazy virtualization. `ScreenHeader` uses the localized
+simple vertically scrollable Column with a 720 dp maximum prose width. Static
+resource painters are retained by Compose; scrolling performs no mathematical
+typesetting. `ScreenHeader` uses the localized
 **How does it work?** title and stays fixed
 below content-owned system bar/cutout insets. The documentation Surface fills the
 dialog window outside the tutorial card's inset container, coloring the status and
 navigation areas with its theme background through entrance and exit. The dialog
 uses transparent system bars with light icons and disables platform contrast scrims;
 transparent bar-color setters also cover older Android and dialog-window behavior.
-Text uses Material typography and Android font scaling. `AdaptivePageColumn`
-measures header/footer independently: they remain pinned when at least 96 dp is
-left for the body; otherwise the whole page shares one vertical scroll owner.
-This also protects Settings, onboarding and tutorial actions when large text would
-consume their body. Tutorial documentation actions take a separate footer row
+Text uses Material typography and Android font scaling. Documentation keeps its
+header outside the article's single scroll owner, including in compact windows.
+Settings, onboarding and tutorials use `AdaptivePageColumn`, which measures
+header/footer independently: they remain pinned when at least 96 dp is left for
+the body; otherwise the whole page shares one vertical scroll owner. Tutorial
+documentation actions take a separate footer row
 only when their measured label cannot share the navigation row. Covered tutorial
 scrolling stops for both presentations. Documentation
 scroll state is independent of tutorial paging and saveable across Activity recreation.
-The initial English/Spanish entry identifies pending reference material without
-inventing mathematics or implying calibrated accuracy.
+Known Object Height contains the complete distance derivation and sensor/elevation
+article in English and Spanish. Android styled resources preserve bold terms and
+inline monospace text; article headings use bold Material typography. Equation
+blocks use generated, monochrome VectorDrawables,
+tinted with `onSurface` for light/dark readability. Their natural 23 sp sizing follows
+font scaling, capped uniformly by available width to avoid clipping. Boxed final
+equations retain their outlines; the worded fraction has a Spanish drawable variant.
+Every equation has a localized spoken description. Very narrow windows at large
+font scales limit visual equation enlargement; spoken descriptions remain available.
+
+`KnownHeightDocumentationGeometry` draws the single three-case illustration using
+static Canvas geometry and theme colors. Panels stack on narrow or enlarged-text
+layouts and share a row only when each remains readable. Each has a localized label
+and full spoken description. Diagram symbols scale with the geometric scene; the
+labels outside the Canvas follow Android text scaling. Diagram annotations use
+20 sp text mapped into the geometric scene. The below-endpoints alpha label is
+offset upward to clear the lower sight line. `KnownHeightElevationTriangle` draws
+viewing direction v, the horizontal component r, the upward component z, the right
+angle and elevation theta after the paragraph introducing that right triangle.
+Its localized spoken description identifies the components and both angles.
 
 To edit documentation:
 
@@ -273,12 +293,21 @@ To edit documentation:
    future implemented methods by their enum identity, alongside their tutorial.
 3. Add pre-rendered equations or illustrations as VectorDrawable XML or PNG in
    drawable resources. SVG may be retained as source but must be converted for Android.
-4. Insert an Image block with a localized spoken description and optional caption.
+4. For Known Object Height equations, edit the original LaTeX in
+   `docs/assets/known-height-equations.json`. In a temporary Python virtual environment,
+   install `matplotlib==3.10.8`, then run `scripts/generate_documentation_equations.py`.
+   Its Mathtext typesetter produces Computer Modern glyph outlines without a TeX
+   installation; the generator draws the outer boxed outline and groups complete
+   glyphs into short paths with three-decimal coordinate precision. `--check` verifies
+   committed assets; `--preview /tmp/equations.png` creates a contact sheet. This is
+   authoring tooling only: neither Gradle nor the app requires Python or Matplotlib.
+5. Insert an Equation block with its localized spoken description, or an Image block
+   with a localized spoken description and optional caption.
    Transparent single-color formulas can use `monochrome` for theme foreground tint;
    colored illustrations can provide a separate `darkDrawable`. Otherwise the same
    asset must be readable on both theme surfaces. Images preserve intrinsic aspect
    ratio, use Fit scaling and center independently of paragraph alignment.
-5. Run localized-resource/content tests and compile; inspect image readability,
+6. Run localized-resource/content tests and compile; inspect image readability,
    large text, independent scrolling and Back behavior on a developer-owned device.
 
 Painters use Compose's resource loading; no runtime equation typesetting, document

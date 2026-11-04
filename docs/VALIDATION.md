@@ -60,7 +60,24 @@ background/resume. Build-time dependency resolution and R8 success cannot establ
 runtime camera/sensor correctness or usability. Changing a release certificate
 must not trigger automatic uninstall or data deletion.
 
-For documentation changes, check links/references and run `git diff --check`;
+Known Object Height article JVM checks lock the complete English/Spanish wording
+and block order, all original LaTeX expressions, vector resource availability,
+boxed results and localized descriptions. To verify equation regeneration, use a
+temporary venv with `matplotlib==3.10.8`, then run:
+
+```sh
+python scripts/generate_documentation_equations.py --check --preview /tmp/equations.png
+```
+
+The generator preview checks typesetting independently of Android. Compile the
+Compose component tests with `:app:compileDebugAndroidTestKotlin`; they do not
+activate camera/sensor adapters and are not executed by compilation alone.
+The article JVM checks, debug assembly, Compose test compilation and debug lint
+pass. Generated vectors match regeneration and their desktop outline previews
+have been visually inspected in light/dark colors; lint reports no equation-path
+warnings. Android rendering, gestures and accessibility remain unverified on-device.
+
+For Markdown-only changes, check links/references and run `git diff --check`;
 Android builds are unnecessary. Follow [AGENTS.md](../AGENTS.md) for resource and
 device restrictions. Run only checks relevant to the change; recorded results below do not imply
 that these commands have been rerun on every revision.
@@ -248,7 +265,9 @@ constrained fallbacks, readable fitting floors, header reflow and workspace rete
 on resize. Compose component tests in `ResponsiveLayoutTest` cover all configurations
 below in English and Spanish using `DeviceConfigurationOverride`: measured policy,
 keypad touch targets/draft retention through resizing, permission/footer actions,
-tutorial documentation/Back/Close, long result/unit overflow, and the Back target.
+tutorial documentation/Back/Close, full-article scrolling with a fixed header,
+all equation/diagram bounds (including the r–z elevation triangle) and
+descriptions in light/dark palettes, long result/unit overflow, and the Back target.
 They use the existing Compose BOM with only `ui-test-junit4` and the debug test
 Activity manifest added; no screenshot plugin or release dependency is needed.
 
@@ -875,8 +894,20 @@ therefore retain unquantified uncertainty; see the
   mounted page's scroll. Camera/sensors stay stopped and completion stays unwritten;
   outside taps must not dismiss through documentation. Rendered motion, scroll restoration,
   focus behavior and system Back dispatch require device validation; JVM tests do
-  not execute Compose UI. Future equation assets need aspect-ratio, spoken-description
-  and theme-readability checks when supplied.
+  not execute Compose UI.
+- Read the complete Known Object Height article in both languages. Check the eight
+  section headings, both variable lists, all thirteen equations in their surrounding
+  paragraphs, the three geometric cases and the r–z triangle immediately after
+  “We can use trigonometry!” Check bold article headings, enlarged formulas and
+  annotations, and that alpha clears the lower ray in the below-endpoints case.
+  Fractions, subscripts, vector arrows, square roots, atan2 and both boxes must be
+  legible, with no horizontal clipping.
+  Test narrow windows, font enlargement, different display densities and TalkBack.
+  Equations grow with font scale until available width limits them; geometric
+  symbols scale with their diagram, while captions follow normal font scaling.
+  Check light/dark component rendering (the application itself retains its dark
+  theme), localized spoken descriptions, and smooth scrolling to the final paragraph.
+  These rendered/device checks remain manual; no Android UI test run is implied.
 - On both pages, slowly start an inward touch from each Android-reported physical
   back edge. Watch the entire gesture before the system Back indicator appears:
   the pager must remain still, with no initial displacement followed by a snap back.
