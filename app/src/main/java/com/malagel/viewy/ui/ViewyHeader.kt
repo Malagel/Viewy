@@ -36,14 +36,14 @@ import com.malagel.viewy.R
 internal val ViewyWordmarkFont = FontFamily(Font(R.font.nunito_bold, weight = FontWeight.Bold))
 
 @Composable
-internal fun ViewyHeader(compact: Boolean, overflow: Boolean, active: Boolean, onHelp: () -> Unit, onCloseWorkspace: () -> Unit, onSettings: () -> Unit, diagnosticsEnabled: Boolean = false, onDiagnostics: () -> Unit = {}) {
+internal fun ViewyHeader(compact: Boolean, overflow: Boolean, active: Boolean, onHelp: () -> Unit, onCloseWorkspace: () -> Unit, onSettings: () -> Unit, diagnosticsEnabled: Boolean = false, onDiagnostics: () -> Unit = {}, subtitle: Int? = R.string.measurement_method_subtitle) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (compact) 4.dp else 12.dp,
         bottom = if (compact) 12.dp else 28.dp)) {
-        val geometry = headerGeometry(maxWidth, compact, overflow)
+        val geometry = headerGeometry(maxWidth, compact, overflow, subtitle)
         val wordmark: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.app_name), style = wordmarkStyle(compact))
-                if (!compact) Text(stringResource(R.string.measurement_method_subtitle),
+                if (!compact && subtitle != null) Text(stringResource(subtitle),
                     modifier = if (active) Modifier else Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {},
                     style = MaterialTheme.typography.bodySmall)
             }

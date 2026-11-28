@@ -1,6 +1,7 @@
 package com.malagel.viewy.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -38,23 +39,30 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.malagel.viewy.R
-import com.malagel.viewy.measurement.HeightDraft
-import com.malagel.viewy.measurement.HeightEntryUnit
+import com.malagel.viewy.measurement.LengthDraft
+import com.malagel.viewy.measurement.LengthEntryUnit
+
+internal data class LengthEditorLabels(
+    @StringRes val title: Int,
+    /** Format arguments are the localized numeric text (or empty label) and unit symbol. */
+    @StringRes val valueDescription: Int,
+    @StringRes val applyRejected: Int,
+)
 
 /** No text field or input connection: touch and hardware keys edit the same pure draft. */
 @Composable
-internal fun EmbeddedHeightEditor(
-    draft: HeightDraft, interactive: Boolean, handleBack: Boolean, onKey: (Char) -> Unit, onBackspace: () -> Unit,
-    onSwitchUnit: () -> Unit, onCancel: () -> Unit, onConfirm: () -> Unit,
+internal fun EmbeddedLengthEditor(
+    draft: LengthDraft, labels: LengthEditorLabels, interactive: Boolean, handleBack: Boolean,
+    onKey: (Char) -> Unit, onBackspace: () -> Unit, onSwitchUnit: () -> Unit, onCancel: () -> Unit, onConfirm: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     val locale = LocalLocale.current.platformLocale
-    val decimal = HeightDraft.decimalSeparator(locale)
+    val decimal = LengthDraft.decimalSeparator(locale)
     val decimalDescription = stringResource(R.string.height_decimal)
     val display = draft.displayText(locale)
-    val displayDescription = stringResource(R.string.height_display,
+    val displayDescription = stringResource(labels.valueDescription,
         display.ifEmpty { stringResource(R.string.height_empty) }, draft.unit.label)
-    val limitDescription = pluralStringResource(R.plurals.height_digit_limit, HeightDraft.maximumDigits, HeightDraft.maximumDigits)
+    val limitDescription = pluralStringResource(R.plurals.height_digit_limit, LengthDraft.maximumDigits, LengthDraft.maximumDigits)
     val keyColors = ButtonDefaults.filledTonalButtonColors(
         containerColor = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -66,12 +74,12 @@ internal fun EmbeddedHeightEditor(
         disabledContainerColor = MaterialTheme.colorScheme.primary, disabledContentColor = MaterialTheme.colorScheme.onPrimary,
     )
     val canConfirm = draft.meters != null
-    val enterAlpha by animateFloatAsState(if (canConfirm) 1f else 0.4f, tween(150), label = "Height confirmation availability")
+    val enterAlpha by animateFloatAsState(if (canConfirm) 1f else 0.4f, tween(150), label = "Length confirmation availability")
     BackHandler(enabled = handleBack) { onCancel() }
     LaunchedEffect(interactive) { if (interactive) focus.requestFocus() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
         NavigationInputGuard(!interactive, Modifier.fillMaxSize()) {
-            HeightEditorViewport(Modifier.fillMaxSize().focusRequester(focus).onPreviewKeyEvent { event ->
+            LengthEditorViewport(Modifier.fillMaxSize().focusRequester(focus).onPreviewKeyEvent { event ->
                 val character = event.nativeKeyEvent.unicodeChar.toChar()
                 val digitOrDecimal = character in '0'..'9' || character == '.' || character == ','
                 val handled = digitOrDecimal || event.key == Key.Backspace || event.key == Key.Enter ||
@@ -90,7 +98,7 @@ internal fun EmbeddedHeightEditor(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val title = stringResource(R.string.object_height)
+                        val title = stringResource(labels.title)
                         val style = MaterialTheme.typography.titleMedium
                         val measurer = rememberTextMeasurer()
                         val density = LocalDensity.current
@@ -107,15 +115,15 @@ internal fun EmbeddedHeightEditor(
                                     Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.cancel))
                                 }
                                 Text(title, Modifier.weight(1f), style = style)
-                                if (!stacked) HeightUnits(draft, interactive, onSwitchUnit)
+                                if (!stacked) LengthUnits(draft, interactive, onSwitchUnit)
                             }
                             if (stacked) Box(Modifier.align(Alignment.End)) {
-                                HeightUnits(draft, interactive, onSwitchUnit)
+                                LengthUnits(draft, interactive, onSwitchUnit)
                             }
                         }
                     }
-                    HeightNumberDisplay(draft, display, displayDescription, limitDescription)
-                    if (draft.correctionFailed) Text(stringResource(R.string.height_correction_failed),
+                    LengthNumberDisplay(draft, display, displayDescription, limitDescription)
+                    if (draft.applyRejected) Text(stringResource(labels.applyRejected),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     Column(Modifier.widthIn(max = 264.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,7 +158,7 @@ internal fun EmbeddedHeightEditor(
 
 /** Keep full-size controls; the viewport scrolls only when the natural editor cannot fit. */
 @Composable
-private fun HeightEditorViewport(modifier: Modifier, content: @Composable () -> Unit) {
+private fun LengthEditorViewport(modifier: Modifier, content: @Composable () -> Unit) {
     BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         val viewportHeight = maxHeight
         // Below 208 dp, reveal full-sized columns horizontally instead of compressing keys.
@@ -167,7 +175,7 @@ private fun HeightEditorViewport(modifier: Modifier, content: @Composable () -> 
 
 /** A fixed unit slot never participates in numeric overflow or the rejection motion. */
 @Composable
-private fun HeightNumberDisplay(draft: HeightDraft, display: String, description: String, limitDescription: String) {
+private fun LengthNumberDisplay(draft: LengthDraft, display: String, description: String, limitDescription: String) {
     val shake = remember { Animatable(0f) }
     var consumedRejection by remember { mutableLongStateOf(draft.rejectedDigitId) }
     LaunchedEffect(draft.rejectedDigitId) {
@@ -218,14 +226,14 @@ private fun HeightNumberDisplay(draft: HeightDraft, display: String, description
 
 /** Two stable labels over one moving selection surface, with independent accessible targets. */
 @Composable
-private fun HeightUnits(draft: HeightDraft, interactive: Boolean, onSwitchUnit: () -> Unit) {
+private fun LengthUnits(draft: LengthDraft, interactive: Boolean, onSwitchUnit: () -> Unit) {
     val units = listOf(draft.unit, draft.unit.alternative).sortedBy { it.ordinal }
     val selectedIndex = units.indexOf(draft.unit)
     val shape = RoundedCornerShape(18.dp)
     BoxWithConstraints(Modifier.width(112.dp).height(48.dp).clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainerLow).selectableGroup()) {
         val segmentWidth = maxWidth / 2
-        val offset by animateDpAsState(segmentWidth * selectedIndex, tween(180), label = "Height unit selection")
+        val offset by animateDpAsState(segmentWidth * selectedIndex, tween(180), label = "Length unit selection")
         Box(Modifier.offset { IntOffset(offset.roundToPx(), 0) }.width(segmentWidth).fillMaxHeight(),
             contentAlignment = Alignment.Center) {
             Box(Modifier.size(width = 44.dp, height = 40.dp).clip(RoundedCornerShape(14.dp))
@@ -249,9 +257,9 @@ private fun HeightUnits(draft: HeightDraft, interactive: Boolean, onSwitchUnit: 
 }
 
 @Composable
-private fun unitDescription(unit: HeightEntryUnit): String = stringResource(when (unit) {
-    HeightEntryUnit.METERS -> R.string.height_unit_meters
-    HeightEntryUnit.CENTIMETERS -> R.string.height_unit_centimeters
-    HeightEntryUnit.FEET -> R.string.height_unit_feet
-    HeightEntryUnit.INCHES -> R.string.height_unit_inches
+private fun unitDescription(unit: LengthEntryUnit): String = stringResource(when (unit) {
+    LengthEntryUnit.METERS -> R.string.height_unit_meters
+    LengthEntryUnit.CENTIMETERS -> R.string.height_unit_centimeters
+    LengthEntryUnit.FEET -> R.string.height_unit_feet
+    LengthEntryUnit.INCHES -> R.string.height_unit_inches
 })

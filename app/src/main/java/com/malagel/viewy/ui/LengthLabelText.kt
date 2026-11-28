@@ -5,22 +5,22 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import java.util.Locale
-import com.malagel.viewy.measurement.HeightUnit
+import com.malagel.viewy.measurement.LengthUnit
 
 /** Compact presentation only: retain the six-significant-digit cap and one fractional digit. */
-internal fun heightLabelText(value: Double, locale: Locale): String {
+internal fun lengthLabelText(value: Double, locale: Locale): String {
     val rounded = BigDecimal.valueOf(value).round(MathContext(6, RoundingMode.HALF_UP)).stripTrailingZeros()
     return decimalText(rounded, locale, minimumFraction = 1)
 }
 
-internal fun distanceText(meters: Double, unit: com.malagel.viewy.measurement.HeightUnit, locale: Locale): String =
-    ResultNumberFormatter(meters, unit, locale).let { "${it.finalText} ${it.unitLabel}" }
+internal fun distanceText(meters: Double, unit: LengthUnit, locale: Locale): String =
+    ResultNumberFormatter.forDistance(meters, unit, locale).let { "${it.finalText} ${it.unitLabel}" }
 
 /** Decimal-only display; conversion can exceed Double range without changing stored meters. */
-internal fun distanceNumberText(meters: Double, unit: com.malagel.viewy.measurement.HeightUnit, locale: Locale): String =
-    measurementNumberText(displayDistance(meters, unit), locale)
+internal fun lengthNumberText(meters: Double, unit: LengthUnit, locale: Locale): String =
+    measurementNumberText(displayLength(meters, unit), locale)
 
-private fun displayDistance(meters: Double, unit: com.malagel.viewy.measurement.HeightUnit): BigDecimal =
+private fun displayLength(meters: Double, unit: LengthUnit): BigDecimal =
     BigDecimal.valueOf(meters).divide(BigDecimal.valueOf(unit.metersPerUnit), MathContext.DECIMAL128)
 
 /** Result distances alone scale up; object heights and editable values retain their base unit. */
@@ -28,21 +28,31 @@ internal enum class ResultDistanceUnit(val metersPerUnit: Double, val label: Str
     METERS(1.0, "m"), KILOMETERS(1000.0, "km"), FEET(0.3048, "ft"), MILES(1609.344, "mi");
 
     companion object {
-        fun forDistance(meters: Double, preference: HeightUnit): ResultDistanceUnit = when (preference) {
-            HeightUnit.METERS -> if (meters >= 10_000.0) KILOMETERS else METERS
-            HeightUnit.FEET -> if (meters >= MILES.metersPerUnit) MILES else FEET
+        fun forDistance(meters: Double, preference: LengthUnit): ResultDistanceUnit = when (preference) {
+            LengthUnit.METERS -> if (meters >= 10_000.0) KILOMETERS else METERS
+            LengthUnit.FEET -> if (meters >= MILES.metersPerUnit) MILES else FEET
         }
     }
 }
 
 /** Counter and final result fill the same decimal slot, with at least two fractional digits. */
-internal class ResultNumberFormatter(meters: Double, unit: com.malagel.viewy.measurement.HeightUnit, private val locale: Locale) {
-    private val displayUnit = ResultDistanceUnit.forDistance(meters, unit)
-    val unitLabel = displayUnit.label
-    private val value = BigDecimal.valueOf(meters).divide(BigDecimal.valueOf(displayUnit.metersPerUnit), MathContext.DECIMAL128)
+internal class ResultNumberFormatter private constructor(
+    meters: Double, metersPerUnit: Double, val unitLabel: String, private val locale: Locale,
+) {
+    private val value = BigDecimal.valueOf(meters).divide(BigDecimal.valueOf(metersPerUnit), MathContext.DECIMAL128)
     private val fractionDigits = maxOf(2, roundedMeasurement(value).scale())
     val finalText = decimalText(value.setScale(fractionDigits, RoundingMode.HALF_UP), locale, fractionDigits)
     val layoutText = finalText
+
+    companion object {
+        fun forLength(meters: Double, unit: LengthUnit, locale: Locale) =
+            ResultNumberFormatter(meters, unit.metersPerUnit, unit.label, locale)
+
+        fun forDistance(meters: Double, unit: LengthUnit, locale: Locale): ResultNumberFormatter {
+            val scaled = ResultDistanceUnit.forDistance(meters, unit)
+            return ResultNumberFormatter(meters, scaled.metersPerUnit, scaled.label, locale)
+        }
+    }
 
     fun frameText(fraction: Float): String = when {
         fraction >= 1f -> finalText

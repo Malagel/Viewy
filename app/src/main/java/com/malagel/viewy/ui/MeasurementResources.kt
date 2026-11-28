@@ -4,23 +4,23 @@ import com.malagel.viewy.camera.CameraDirectionMapping
 import com.malagel.viewy.camera.CameraPreviewState
 import com.malagel.viewy.camera.CameraRecovery
 import com.malagel.viewy.camera.PreviewSession
-import com.malagel.viewy.measurement.KnownHeightWorkflow
 
 /** The measurement window reports visibility independently of method hardware requirements. */
 data class MeasurementVisibility(
     val surfaceVisible: Boolean = false,
     val windowFocused: Boolean = false,
     val covered: Boolean = false,
-    val heightEditing: Boolean = false,
+    val inputEditing: Boolean = false,
     val permissionGranted: Boolean = false,
 )
 
 /** Main-thread resource owner with injectable platform effects for lifecycle/ownership tests. */
 internal class MeasurementResources(
-    private val workflow: KnownHeightWorkflow,
+    private val onCameraReady: (ready: Boolean, intentionalSuspension: Boolean) -> Unit,
     private val startOrientation: (CameraDirectionMapping) -> Unit,
     private val stopOrientation: () -> Unit,
     private val schedule: (Long, () -> Unit) -> (() -> Unit),
+    private val zoomLocked: () -> Boolean = { false },
     private val onChanged: () -> Unit = {},
 ) {
     private val preview = PreviewSession()
@@ -101,7 +101,7 @@ internal class MeasurementResources(
     }
 
     fun requestZoom(ratio: Float) {
-        if (eligible && camera.zoom.editable(camera.ready, workflow.state.top != null, workflow.state.completed)) {
+        if (eligible && camera.zoom.editable(camera.ready, zoomLocked())) {
             zoomRequest?.invoke(ratio)
         }
     }
@@ -135,7 +135,7 @@ internal class MeasurementResources(
 
     private fun reconcileOrientation() {
         val desired = camera.mapping.takeIf { eligible && orientationRequired && camera.ready }
-        workflow.cameraReady(desired != null, intentionalSuspension = !eligible)
+        onCameraReady(eligible && camera.ready && (!orientationRequired || desired != null), !eligible)
         if (desired?.id != activeMapping) {
             activeMapping = desired?.id
             if (desired == null) stopOrientation() else startOrientation(desired)

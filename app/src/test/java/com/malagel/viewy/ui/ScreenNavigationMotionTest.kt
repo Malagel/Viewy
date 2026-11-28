@@ -1,9 +1,9 @@
 package com.malagel.viewy.ui
 
+import com.malagel.viewy.measurement.*
 import com.malagel.viewy.domain.MeasurementMethod
 import com.malagel.viewy.measurement.MeasurementSelection
 import com.malagel.viewy.measurement.SelectionDestination
-import com.malagel.viewy.measurement.MeasurementState
 import com.malagel.viewy.settings.AppPreferences
 import com.malagel.viewy.settings.SettingsDestination
 import com.malagel.viewy.settings.SettingsUiState
@@ -17,7 +17,7 @@ class ScreenNavigationMotionTest {
         assertEquals(browsing.destination, homePresentationDestination(browsing.destination))
         val selected = browsing.activate(method)
         // Navigation presentation does not depend on height entry, top capture or camera state.
-        for (measurement in listOf(MeasurementState(), MeasurementState(heightMeters = 2.0))) {
+        for (measurement in listOf(KnownHeightState(), KnownHeightState(heightMeters = 2.0))) {
             val state = MeasurementUiState(selection = selected, measurement = measurement)
             assertEquals(browsing.destination, homePresentationDestination(state.selection.destination))
             val back = state.selection.back()

@@ -7,7 +7,7 @@ class PreviewFrameMotionTest {
     private val camera = workspacePresentation(WorkspaceCover.NONE, WorkspaceCover.NONE, false)
 
     @Test fun workspaceRetainsItsFrameUntilOpaqueAndReversalFadesItInsteadOfLeavingItStuck() {
-        for (cover in listOf(WorkspaceCover.HEIGHT_EDITOR, WorkspaceCover.HEIGHT_PROMPT)) {
+        for (cover in listOf(WorkspaceCover.LENGTH_EDITOR, WorkspaceCover.INPUT_PROMPT)) {
             val entering = workspacePresentation(WorkspaceCover.NONE, cover, false)
             assertEquals(PreviewFrameAction.HOLD, previewFrameAction(PreviewFrameExit.WORKSPACE, entering, false, false))
             val opaque = workspacePresentation(cover, cover, false)

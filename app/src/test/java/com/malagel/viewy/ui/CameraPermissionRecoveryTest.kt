@@ -1,11 +1,9 @@
 package com.malagel.viewy.ui
 
+import com.malagel.viewy.measurement.*
 import com.malagel.viewy.camera.CameraPreviewState
 import com.malagel.viewy.domain.MeasurementMethod
-import com.malagel.viewy.measurement.HeightDraft
-import com.malagel.viewy.measurement.HeightUnit
 import com.malagel.viewy.measurement.MeasurementSelection
-import com.malagel.viewy.measurement.MeasurementState
 import com.malagel.viewy.tutorial.TutorialState
 import org.junit.Assert.*
 import org.junit.Test
@@ -14,7 +12,7 @@ class CameraPermissionRecoveryTest {
     private val method = MeasurementMethod.KNOWN_OBJECT_HEIGHT
     private val waiting = MeasurementUiState(
         selection = MeasurementSelection().browse(method.mode).activate(method),
-        measurement = MeasurementState(heightMeters = 2.0), resumed = true,
+        measurement = KnownHeightState(heightMeters = 2.0), resumed = true,
         visibility = MeasurementVisibility(surfaceVisible = true, windowFocused = true),
     )
 
@@ -30,7 +28,7 @@ class CameraPermissionRecoveryTest {
             assertTrue(behindAndroid.recoveryVisible)
             assertFalse(behindAndroid.acquisitionEligible)
             assertFalse(behindAndroid.previewVisible)
-            assertFalse(behindAndroid.previewHeightEditVisible)
+            assertFalse(behindAndroid.previewLengthEditVisible)
         }
         // Android can resume the Activity before returning its permission result.
         assertTrue(pending.refresh(false).requesting)
@@ -71,10 +69,10 @@ class CameraPermissionRecoveryTest {
         val allowed = waiting.copy(visibility = waiting.visibility.copy(permissionGranted = granted.granted))
         assertFalse(allowed.recoveryVisible)
         assertTrue(allowed.acquisitionEligible)
-        assertFalse(allowed.previewHeightEditVisible) // Wait for preview readiness alongside zoom.
+        assertFalse(allowed.previewLengthEditVisible) // Wait for preview readiness alongside zoom.
         val streaming = allowed.copy(camera = CameraPreviewState(ready = true))
         assertTrue(streaming.previewVisible)
-        assertTrue(streaming.previewHeightEditVisible)
+        assertTrue(streaming.previewLengthEditVisible)
         assertFalse(allowed.copy(resumed = false).acquisitionEligible)
         assertFalse(allowed.copy(visibility = allowed.visibility.copy(windowFocused = false)).acquisitionEligible)
         val revoked = granted.refresh(false)
@@ -86,12 +84,12 @@ class CameraPermissionRecoveryTest {
         val covered = listOf(
             waiting.copy(visibility = waiting.visibility.copy(surfaceVisible = false)),
             waiting.copy(visibility = waiting.visibility.copy(covered = true)),
-            waiting.copy(visibility = waiting.visibility.copy(heightEditing = true)),
-            waiting.copy(heightEditor = HeightDraft.open(2.0, HeightUnit.METERS)),
+            waiting.copy(visibility = waiting.visibility.copy(inputEditing = true)),
+            waiting.copy(lengthDraft = LengthDraft.open(2.0, LengthUnit.METERS)),
             waiting.copy(diagnosticsOpen = true),
             waiting.copy(selection = waiting.selection.openModes()),
             waiting.copy(selection = MeasurementSelection()),
-            waiting.copy(measurement = MeasurementState()),
+            waiting.copy(measurement = KnownHeightState()),
             waiting.copy(tutorial = TutorialState(pendingMethod = method)),
             waiting.copy(tutorial = TutorialState(methodEntering = true)),
         )

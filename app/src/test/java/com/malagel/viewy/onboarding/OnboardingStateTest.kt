@@ -110,7 +110,13 @@ class OnboardingStateTest {
     @Test fun onboardingAndHomeDoNotAcquireEvenWithPermissionAndLaterMethodRecoveryStillWorks() {
         val workflow = KnownHeightWorkflow()
         var starts = 0
-        val resources = MeasurementResources(workflow, { starts++ }, {}, { _, _ -> error("Unexpected retry") })
+        val resources = MeasurementResources(
+            onCameraReady = workflow::cameraReady,
+            startOrientation = { starts++ },
+            stopOrientation = {},
+            schedule = { _, _ -> error("Unexpected retry") },
+            zoomLocked = { workflow.state.cameraUse.zoomLocked },
+        )
         val visibility = MeasurementVisibility(surfaceVisible = true, windowFocused = true)
         for (granted in listOf(false, true)) {
             for (page in OnboardingPage.entries) {

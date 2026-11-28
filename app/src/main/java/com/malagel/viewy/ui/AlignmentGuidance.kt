@@ -14,6 +14,7 @@ data class AlignmentCueState(val cue: AlignmentCue = AlignmentCue.HIDDEN, val re
 /** Presentation-only debounce; never participates in measurement or capture eligibility. */
 internal class AlignmentGuidance {
     private val policy = AcquisitionPolicy()
+    private var activation: Long? = null
     private var top: OrientationObservation? = null
     private var accepted = Alignment.ALIGNED
     private var pending: Alignment? = null
@@ -23,13 +24,18 @@ internal class AlignmentGuidance {
 
     /** Driven by existing sensor/freshness publications, without another timer. */
     fun update(state: MeasurementUiState, nowNanos: Long): AlignmentCueState {
-        val first = state.measurement.top
-        val current = state.measurement.latest
+        if (activation != state.methodActivationId) {
+            activation = state.methodActivationId
+            reset()
+        }
+        val endpoints = state.endpointCapture ?: run { reset(); return presentation }
+        val first = endpoints.top
+        val current = endpoints.latest
         val age = current?.let { nowNanos - it.timestampNanos }
         val valid = first != null && current != null && state.acquisitionEligible &&
-            state.camera.ready && state.measurement.cameraReady && state.acquisition.running &&
-            !state.recoveryVisible && state.measurement.stage in setOf(MeasurementStage.BOTTOM, MeasurementStage.CORRECTION) &&
-            first.referenceFrameId == state.measurement.frameId &&
+            state.camera.ready && endpoints.cameraReady && state.acquisition.running &&
+            !state.recoveryVisible && endpoints.stage in setOf(MeasurementStage.BOTTOM, MeasurementStage.CORRECTION) &&
+            first.referenceFrameId == endpoints.frameId &&
             first.referenceFrameId == state.acquisition.referenceFrameId &&
             first.referenceFrameId == current.referenceFrameId && first.source == current.source &&
             first.source == state.acquisition.activeSource && first.cameraMappingId == current.cameraMappingId &&
@@ -39,7 +45,7 @@ internal class AlignmentGuidance {
             age != null && age in 0..policy.maximumAgeNanos &&
             current.quality.sensorAccuracy != 0 &&
             current.quality.status in setOf(CaptureStatus.READY, CaptureStatus.MOVING, CaptureStatus.SETTLING)
-        val alignment = state.measurement.alignment
+        val alignment = endpoints.alignment
         if (!valid || alignment == null || alignment == Alignment.NEAR_VERTICAL) {
             reset()
             return presentation

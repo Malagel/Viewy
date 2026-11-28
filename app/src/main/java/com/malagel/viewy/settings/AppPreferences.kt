@@ -10,14 +10,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.malagel.viewy.measurement.HeightUnit
+import com.malagel.viewy.measurement.LengthUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
 
-enum class MeasurementUnits(val heightUnit: HeightUnit) {
-    METRIC(HeightUnit.METERS), IMPERIAL(HeightUnit.FEET);
+enum class MeasurementUnits(val lengthUnit: LengthUnit) {
+    METRIC(LengthUnit.METERS), IMPERIAL(LengthUnit.FEET);
 
     fun switched() = if (this == METRIC) IMPERIAL else METRIC
 }

@@ -2,8 +2,6 @@ package com.malagel.viewy.ui
 
 import androidx.annotation.StringRes
 import com.malagel.viewy.R
-import com.malagel.viewy.domain.DistanceUncertainty
-import com.malagel.viewy.domain.MeasurementMethod
 import com.malagel.viewy.measurement.*
 import com.malagel.viewy.orientation.*
 import java.util.Locale
@@ -15,7 +13,7 @@ internal data class DiagnosticSection(@param:StringRes val title: Int, val rows:
 internal data class DiagnosticsPresentation(val sections: List<DiagnosticSection>)
 
 /** Formatting only: meters/radians stay in the workflow, including stored result identity. */
-internal class DiagnosticFormatting(private val unit: HeightUnit, private val locale: Locale) {
+internal class DiagnosticFormatting(private val unit: LengthUnit, private val locale: Locale) {
     fun text(@StringRes resource: Int) = DiagnosticText(resource)
     fun raw(value: String?) = value?.takeIf { it.isNotBlank() }?.let { DiagnosticText(R.string.diag_value, listOf(it)) }
         ?: text(R.string.diag_unavailable)
@@ -63,8 +61,8 @@ private fun interruptionResource(interruption: Interruption) = when (interruptio
 /** Uses the same prerequisite distinction as acquisition; no hardware discovery is requested here. */
 @StringRes
 internal fun orientationReadiness(state: MeasurementUiState): Int = when {
-    (!state.requiresCamera || !state.heightConfigured) -> R.string.diag_inactive_height
-    state.measurement.completed || !state.acquisitionEligible -> R.string.diag_stopped
+    (!state.requiresCamera || !state.requiresOrientation || (!state.cameraRequested && !state.completed)) -> inactiveReason(state)
+    state.completed || !state.acquisitionEligible -> R.string.diag_stopped
     !state.camera.ready -> R.string.diag_waiting_camera
     state.acquisition.failure == AcquisitionFailure.UNAVAILABLE -> R.string.diag_sensor_unavailable
     state.acquisition.failure == AcquisitionFailure.REGISTRATION_FAILED -> R.string.diag_registration_failed
@@ -74,68 +72,103 @@ internal fun orientationReadiness(state: MeasurementUiState): Int = when {
 
 @StringRes
 internal fun captureBlockReason(state: MeasurementUiState, cameraPermission: Boolean): Int {
-    val m = state.measurement
+    val m = state.endpointCapture
     return when {
-        (!state.requiresCamera || !state.heightConfigured) -> R.string.diag_inactive_height
-        m.stage == MeasurementStage.RESULT -> R.string.diag_result_ready
+        !state.requiresCamera || (!state.cameraRequested && !state.completed) -> inactiveReason(state)
+        state.completed -> R.string.diag_result_ready
         !cameraPermission -> R.string.camera_permission_explanation
         !state.acquisitionEligible -> R.string.diag_stopped
         !state.camera.ready -> state.camera.messageRes
         !state.acquisition.running -> orientationReadiness(state)
-        m.latest?.quality?.status != CaptureStatus.READY -> captureStatusResource(m.latest?.quality?.status)
+        m?.latest?.quality?.status != CaptureStatus.READY -> captureStatusResource(m?.latest?.quality?.status)
         m.latest.direction.let { hypot(it.x, it.y) < MeasurementPolicy.minimumHorizontalNorm } -> R.string.diag_near_vertical
         m.alignment == Alignment.TURN_LEFT -> R.string.diag_left
         m.alignment == Alignment.TURN_RIGHT -> R.string.diag_right
         m.alignment == Alignment.NEAR_VERTICAL -> R.string.diag_near_vertical
-        m.canCapture -> R.string.diag_capture_allowed
+        state.measurement?.canCapture == true -> R.string.diag_capture_allowed
         else -> R.string.diag_waiting_reading
     }
 }
 
+/** Validated endpoint evidence and acquisition-only rows, independent of the estimator. */
+internal class DiagnosticEndpoints(state: MeasurementUiState, private val captured: EndpointCaptureState) {
+    val top = validDiagnosticEndpoint(captured.top, state)
+    private val candidateBottom = validDiagnosticEndpoint(captured.bottom, state)
+    private val pair = if (top != null && candidateBottom != null) {
+        compareObservations(top, candidateBottom) as? ObservationComparison.Comparable
+    } else null
+    val bottom = candidateBottom.takeIf { pair != null }
+    val comparable: Boolean get() = pair != null
+
+    fun captureRows(f: DiagnosticFormatting): List<DiagnosticRow> {
+        fun status(observation: OrientationObservation?, valid: OrientationObservation?) = f.text(when {
+            observation == null -> R.string.diag_pending
+            valid == null -> R.string.diag_invalid_capture
+            else -> R.string.diag_recorded
+        })
+        return listOf(
+            DiagnosticRow(R.string.diag_top_capture, status(captured.top, top)),
+            DiagnosticRow(R.string.diag_bottom_capture, status(captured.bottom, bottom)),
+        )
+    }
+
+    fun qualityRows(f: DiagnosticFormatting) = listOf(
+        DiagnosticRow(R.string.diag_capture_interval, f.seconds(pair?.elapsedNanos)),
+        DiagnosticRow(R.string.diag_top_age, f.milliseconds(top?.quality?.ageNanos)),
+        DiagnosticRow(R.string.diag_top_rms, f.degrees(top?.quality?.rmsVariationRadians)),
+        DiagnosticRow(R.string.diag_top_maximum, f.degrees(top?.quality?.maximumVariationRadians)),
+        DiagnosticRow(R.string.diag_bottom_age, f.milliseconds(bottom?.quality?.ageNanos)),
+        DiagnosticRow(R.string.diag_bottom_rms, f.degrees(bottom?.quality?.rmsVariationRadians)),
+        DiagnosticRow(R.string.diag_bottom_maximum, f.degrees(bottom?.quality?.maximumVariationRadians)),
+    )
+}
+
 /** Captured steadiness is retained, but invalid or incompatible residual inputs are never displayed as results. */
-internal fun validDiagnosticEndpoint(observation: OrientationObservation?, state: MeasurementUiState): OrientationObservation? = observation?.takeIf {
+private fun validDiagnosticEndpoint(observation: OrientationObservation?, state: MeasurementUiState): OrientationObservation? = observation?.takeIf {
     val d = it.direction
     d.x.isFinite() && d.y.isFinite() && d.z.isFinite() && hypot(hypot(d.x, d.y), d.z).let { norm -> norm.isFinite() && norm > 0 } &&
         it.timestampNanos > 0 && it.quality.status == CaptureStatus.READY &&
         it.quality.ageNanos?.let { age -> age in 0..AcquisitionPolicy().maximumAgeNanos } == true &&
-        (state.measurement.completed || (it.referenceFrameId == state.measurement.frameId &&
+        (state.completed || (it.referenceFrameId == state.endpointCapture?.frameId &&
             (state.acquisition.activeSource == null || it.source == state.acquisition.activeSource) &&
             (state.camera.mapping == null || it.cameraMappingId == state.camera.mapping.id)))
 }
 
 /** Pure projection of the already-published snapshot. No clocks, geometry estimates or session calls. */
-internal fun diagnosticsPresentation(state: MeasurementUiState, unit: HeightUnit, locale: Locale, cameraPermission: Boolean): DiagnosticsPresentation {
+internal fun diagnosticsPresentation(state: MeasurementUiState, unit: LengthUnit, locale: Locale, cameraPermission: Boolean): DiagnosticsPresentation {
     val f = DiagnosticFormatting(unit, locale)
     fun row(label: Int, value: DiagnosticText) = DiagnosticRow(label, value)
     fun status(label: Int, value: Int) = row(label, f.text(value))
     fun flag(value: Boolean) = f.text(if (value) R.string.diag_yes else R.string.diag_no)
-    val m = state.measurement
+    val m = state.endpointCapture
+    val method = methodDiagnostics(state, f)
     val camera = state.camera
     val a = state.acquisition
-    val active = state.requiresCamera && state.heightConfigured
+    val active = state.requiresCamera && (state.cameraRequested || state.completed)
     val quality = a.quality.takeIf { active && a.running }
     val latest = a.observation.takeIf { active && a.running }
-    val measurement = DiagnosticSection(R.string.diag_measurement_status, listOf(
-        status(R.string.diag_stage, when (m.stage) {
+    val measurement = DiagnosticSection(R.string.diag_measurement_status, listOfNotNull(
+        m?.let { status(R.string.diag_stage, when (it.stage) {
             MeasurementStage.TOP -> R.string.diag_waiting_top
             MeasurementStage.BOTTOM -> R.string.diag_waiting_bottom
             MeasurementStage.CORRECTION -> R.string.diag_correction
             MeasurementStage.RESULT -> R.string.diag_result_ready
-        }),
-        row(R.string.diag_valid_height, flag(m.heightMeters?.let { it.isFinite() && it > 0 } == true)),
-        status(R.string.diag_camera, when {
-            !active -> R.string.diag_inactive_height
+        }) },
+        method?.inputStatus,
+        if (state.requiresCamera) status(R.string.diag_camera, when {
+            !active -> inactiveReason(state)
             !cameraPermission -> R.string.camera_permission_explanation
             else -> camera.messageRes
-        }),
-        status(R.string.diag_orientation, orientationReadiness(state)),
-        row(R.string.diag_capture_eligible, flag(m.canCapture && state.acquisitionEligible && cameraPermission && camera.ready && a.running)),
-        status(R.string.diag_capture_reason, captureBlockReason(state, cameraPermission)),
-        row(R.string.diag_notice, m.notice?.let { f.text(noticeResource(it)) } ?: f.text(R.string.diag_none)),
+        }) else null,
+        if (state.requiresOrientation) status(R.string.diag_orientation, orientationReadiness(state)) else null,
+        row(R.string.diag_capture_eligible, flag(if (m == null) state.canCapture else
+            state.measurement?.canCapture == true && state.acquisitionEligible && cameraPermission && camera.ready && a.running)),
+        if (m != null) status(R.string.diag_capture_reason, captureBlockReason(state, cameraPermission)) else null,
+        m?.let { row(R.string.diag_notice, it.notice?.let { notice -> f.text(noticeResource(notice)) } ?: f.text(R.string.diag_none)) },
     ))
     val cameraSection = DiagnosticSection(R.string.diag_camera_information, listOf(
         status(R.string.diag_preview, when {
-            !active -> R.string.diag_inactive_height
+            !active -> inactiveReason(state)
             !cameraPermission -> R.string.camera_permission_explanation
             else -> camera.messageRes
         }),
@@ -183,53 +216,8 @@ internal fun diagnosticsPresentation(state: MeasurementUiState, unit: HeightUnit
         row(R.string.diag_interruption, a.interruption?.let { f.text(interruptionResource(it)) } ?: f.text(R.string.diag_none)),
         row(R.string.diag_timestamp, latest?.timestampNanos?.let { DiagnosticText(R.string.diag_nanoseconds, listOf(it.toString())) } ?: f.text(R.string.diag_unavailable)),
     )
-    val generic = listOf(measurement, cameraSection,
-        DiagnosticSection(R.string.diag_sensor_information, sensorRows.toList(), R.string.diag_sensor_limits))
-    val methodSections = when (state.selection.activeMethod) {
-        MeasurementMethod.KNOWN_OBJECT_HEIGHT -> listOf(knownHeightDiagnostics(state, f))
-        null -> emptyList()
-    }
-    return DiagnosticsPresentation(generic + methodSections)
-}
-
-/** Method content stays independent of generic acquisition/camera sections; never reruns geometry. */
-private fun knownHeightDiagnostics(state: MeasurementUiState, f: DiagnosticFormatting): DiagnosticSection {
-    val m = state.measurement
-    val top = validDiagnosticEndpoint(m.top, state)
-    val bottom = validDiagnosticEndpoint(m.bottom, state)
-    val pair = if (top != null && bottom != null) compareObservations(top, bottom) as? ObservationComparison.Comparable else null
-    val result = m.result.takeIf { pair != null }
-    val d = result?.diagnostics
-    fun row(label: Int, value: DiagnosticText) = DiagnosticRow(label, value)
-    fun endpoint(observation: OrientationObservation?, valid: OrientationObservation?) = f.text(when {
-        observation == null -> R.string.diag_pending
-        valid == null -> R.string.diag_invalid_capture
-        else -> R.string.diag_recorded
-    })
-    return DiagnosticSection(R.string.known_height_method, listOf(
-        row(R.string.object_height, f.length(m.heightMeters)),
-        row(R.string.diag_top_capture, endpoint(m.top, top)),
-        row(R.string.diag_bottom_capture, endpoint(m.bottom, bottom.takeIf { pair != null })),
-        row(R.string.diag_top_elevation, f.degrees(d?.topElevationRadians ?: top?.direction?.elevationRadians())),
-        row(R.string.diag_bottom_elevation, f.degrees(d?.bottomElevationRadians ?: bottom?.takeIf { pair != null }?.direction?.elevationRadians())),
-        row(R.string.diag_separation, f.degrees(d?.elevationSeparationRadians)),
-        row(R.string.diag_bearing_difference, f.degrees(d?.signedBearingDifferenceRadians)),
-        row(R.string.diag_alignment_error, f.degrees(d?.alignmentErrorRadians)),
-        row(R.string.diag_capture_interval, f.seconds(pair?.elapsedNanos)),
-        row(R.string.diag_top_age, f.milliseconds(top?.quality?.ageNanos)),
-        row(R.string.diag_top_rms, f.degrees(top?.quality?.rmsVariationRadians)),
-        row(R.string.diag_top_maximum, f.degrees(top?.quality?.maximumVariationRadians)),
-        row(R.string.diag_bottom_age, f.milliseconds(bottom?.takeIf { pair != null }?.quality?.ageNanos)),
-        row(R.string.diag_bottom_rms, f.degrees(bottom?.takeIf { pair != null }?.quality?.rmsVariationRadians)),
-        row(R.string.diag_bottom_maximum, f.degrees(bottom?.takeIf { pair != null }?.quality?.maximumVariationRadians)),
-        row(R.string.diag_horizontal_distance, f.length(result?.horizontalDistanceMeters)),
-        row(R.string.diag_top_sensitivity, f.sensitivity(d?.topSensitivityMetersPerRadian)),
-        row(R.string.diag_bottom_sensitivity, f.sensitivity(d?.bottomSensitivityMetersPerRadian)),
-        row(R.string.diag_uncertainty, f.text(when (result?.uncertainty) {
-            is DistanceUncertainty.Bounded -> R.string.diag_conditional_bounds
-            is DistanceUncertainty.Unbounded -> R.string.diag_unbounded
-            DistanceUncertainty.NumericallyIndeterminate -> R.string.diag_indeterminate
-            else -> R.string.diag_unquantified
-        })),
-    ), R.string.diag_method_limits)
+    val generic = listOfNotNull(measurement, cameraSection.takeIf { state.requiresCamera },
+        DiagnosticSection(R.string.diag_sensor_information, sensorRows.toList(), R.string.diag_sensor_limits)
+            .takeIf { state.requiresOrientation })
+    return DiagnosticsPresentation(generic + listOfNotNull(method?.details))
 }

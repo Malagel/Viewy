@@ -22,12 +22,12 @@ class DiagnosticsPresentationTest {
     private val ready = MeasurementUiState(
         selection = selected, resumed = true,
         visibility = MeasurementVisibility(surfaceVisible = true, windowFocused = true, permissionGranted = true),
-        measurement = MeasurementState(heightMeters = 2.0, cameraReady = true, latest = top, frameId = "frame"),
+        measurement = KnownHeightState(endpoints = EndpointCaptureState(cameraReady = true, latest = top, frameId = "frame"), heightMeters = 2.0),
         camera = CameraPreviewState(ready = true, messageRes = R.string.camera_ready, mapping = mapping, logicalCameraId = "0", open = true, streaming = true),
         acquisition = AcquisitionState(discoveryCompleted = true, availableSources = setOf(top.source), activeSource = top.source,
             running = true, referenceFrameId = "frame", quality = quality, observation = top),
     )
-    private fun present(state: MeasurementUiState = ready, unit: HeightUnit = HeightUnit.METERS, locale: Locale = Locale.US) =
+    private fun present(state: MeasurementUiState = ready, unit: LengthUnit = LengthUnit.METERS, locale: Locale = Locale.US) =
         diagnosticsPresentation(state, unit, locale, cameraPermission = true)
     private fun value(p: DiagnosticsPresentation, label: Int): DiagnosticText = p.sections.flatMap { it.rows }.first { it.label == label }.value
 
@@ -78,8 +78,8 @@ class DiagnosticsPresentationTest {
         // Resource reconciliation invalidates the incomplete pair immediately.
         workflow.cameraReady(false)
         workflow.update(null, null, false, top.timestampNanos + 1)
-        assertNull(workflow.state.top)
-        assertEquals(MeasurementNotice.CAMERA_INTERRUPTED, workflow.state.notice)
+        assertNull(workflow.state.endpoints.top)
+        assertEquals(MeasurementNotice.CAMERA_INTERRUPTED, workflow.state.endpoints.notice)
     }
 
     @Test fun diagnosticsDoesNotCompleteOrChangeFirstUseTutorials() {
@@ -106,7 +106,7 @@ class DiagnosticsPresentationTest {
     }
 
     @Test fun inactiveAndUndiscoveredAreDifferentFromGenuineUnavailableHardware() {
-        val inactive = ready.copy(measurement = MeasurementState(), acquisition = AcquisitionState())
+        val inactive = ready.copy(measurement = KnownHeightState(), acquisition = AcquisitionState())
         val p = present(inactive)
         assertEquals(R.string.diag_inactive_height, value(p, R.string.diag_camera).resource)
         assertEquals(R.string.diag_inactive_height, orientationReadiness(inactive))
@@ -126,16 +126,16 @@ class DiagnosticsPresentationTest {
         assertEquals(R.string.camera_permission_explanation, captureBlockReason(ready, false))
         for (status in CaptureStatus.entries) {
             val observation = top.copy(quality = quality.copy(status = status))
-            val state = ready.copy(measurement = ready.measurement.copy(latest = observation),
+            val state = ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(latest = observation)),
                 acquisition = ready.acquisition.copy(observation = observation, quality = observation.quality))
-            assertEquals(status == CaptureStatus.READY, state.measurement.canCapture)
+            assertEquals(status == CaptureStatus.READY, state.knownHeight.canCapture)
             assertEquals(captureStatusResource(status), orientationReadiness(state))
             if (status != CaptureStatus.READY) assertEquals(captureStatusResource(status), captureBlockReason(state, true))
         }
-        assertEquals(R.string.diag_waiting_reading, captureBlockReason(ready.copy(measurement = ready.measurement.copy(latest = null)), true))
-        val vertical = ready.copy(measurement = ready.measurement.copy(latest = top.copy(direction = ViewingDirection(0.0, 0.0, 1.0))))
+        assertEquals(R.string.diag_waiting_reading, captureBlockReason(ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(latest = null))), true))
+        val vertical = ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(latest = top.copy(direction = ViewingDirection(0.0, 0.0, 1.0)))))
         assertEquals(R.string.diag_near_vertical, captureBlockReason(vertical, true))
-        val misaligned = ready.copy(measurement = ready.measurement.copy(top = top, latest = bottom.copy(direction = ViewingDirection(0.0, 1.0, 0.0))))
+        val misaligned = ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(top = top, latest = bottom.copy(direction = ViewingDirection(0.0, 1.0, 0.0)))))
         assertEquals(R.string.diag_right, captureBlockReason(misaligned, true))
     }
 
@@ -143,7 +143,7 @@ class DiagnosticsPresentationTest {
         for ((stage, expected) in listOf(MeasurementStage.TOP to R.string.diag_waiting_top,
             MeasurementStage.BOTTOM to R.string.diag_waiting_bottom, MeasurementStage.CORRECTION to R.string.diag_correction,
             MeasurementStage.RESULT to R.string.diag_result_ready)) {
-            val state = ready.copy(measurement = ready.measurement.copy(stage = stage, notice = MeasurementNotice.CAPTURE_EXPIRED))
+            val state = ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(stage = stage, notice = MeasurementNotice.CAPTURE_EXPIRED)))
             val p = present(state)
             assertEquals(expected, value(p, R.string.diag_stage).resource)
             assertEquals(R.string.notice_expired, value(p, R.string.diag_notice).resource)
@@ -153,7 +153,7 @@ class DiagnosticsPresentationTest {
 
     @Test fun missingStaleInvalidAndIncompatibleEndpointsNeverProduceSubstituteResults() {
         val estimate = KnownHeightDistance.estimate(2.0, top.direction, bottom.direction) as KnownHeightResult.Estimate
-        val result = ready.copy(measurement = ready.measurement.copy(top = top, bottom = bottom, result = estimate, stage = MeasurementStage.RESULT))
+        val result = ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(top = top, bottom = bottom, stage = MeasurementStage.RESULT), result = estimate))
         assertEquals(R.string.diag_pending, value(present(), R.string.diag_top_capture).resource)
         assertEquals(R.string.diag_unavailable, value(present(), R.string.diag_horizontal_distance).resource)
         for (bad in listOf(
@@ -166,21 +166,21 @@ class DiagnosticsPresentationTest {
             bottom.copy(source = OrientationSource.ROTATION_VECTOR), bottom.copy(timestampNanos = top.timestampNanos),
             bottom.copy(timestampNanos = top.timestampNanos + 16_000_000_000),
         )) {
-            val p = present(result.copy(measurement = result.measurement.copy(bottom = bad)))
+            val p = present(result.copy(measurement = result.knownHeight.copy(endpoints = result.knownHeight.endpoints.copy(bottom = bad))))
             assertEquals(R.string.diag_invalid_capture, value(p, R.string.diag_bottom_capture).resource)
             assertEquals(R.string.diag_unavailable, value(p, R.string.diag_horizontal_distance).resource)
             assertEquals(R.string.diag_unavailable, value(p, R.string.diag_bottom_elevation).resource)
             assertEquals(R.string.diag_unavailable, value(p, R.string.diag_bottom_sensitivity).resource)
         }
-        assertEquals(R.string.diag_unavailable, value(present(result.copy(measurement = result.measurement.copy(top = null))), R.string.diag_horizontal_distance).resource)
+        assertEquals(R.string.diag_unavailable, value(present(result.copy(measurement = result.knownHeight.copy(endpoints = result.knownHeight.endpoints.copy(top = null)))), R.string.diag_horizontal_distance).resource)
     }
 
     @Test fun knownHeightResultUsesStoredGeometryAndConvertsAllPhysicalQuantities() {
         val estimate = KnownHeightDistance.estimate(2.0, top.direction, bottom.direction) as KnownHeightResult.Estimate
         assertEquals(2.0, estimate.horizontalDistanceMeters, 1e-12)
-        val state = ready.copy(measurement = ready.measurement.copy(top = top, bottom = bottom, result = estimate, stage = MeasurementStage.RESULT))
+        val state = ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(top = top, bottom = bottom, stage = MeasurementStage.RESULT), result = estimate))
         val metric = present(state)
-        val imperial = present(state, HeightUnit.FEET)
+        val imperial = present(state, LengthUnit.FEET)
         for (label in listOf(R.string.object_height, R.string.diag_horizontal_distance, R.string.diag_top_sensitivity, R.string.diag_bottom_sensitivity)) {
             val a = value(metric, label).arguments
             val b = value(imperial, label).arguments
@@ -194,11 +194,11 @@ class DiagnosticsPresentationTest {
         assertEquals(R.string.diag_unquantified, value(metric, R.string.diag_uncertainty).resource)
         assertEquals(estimate.diagnostics.topSensitivityMetersPerRadian!! * Math.PI / 180,
             value(metric, R.string.diag_top_sensitivity).arguments[0].toDouble(), 1e-6)
-        assertSame(estimate, state.measurement.result)
+        assertSame(estimate, state.knownHeight.result)
     }
 
     @Test fun localizedFormattingUnknownAccuracyPolesAndMissingDerivativesAreHonest() {
-        val spanish = DiagnosticFormatting(HeightUnit.FEET, Locale.forLanguageTag("es-CL"))
+        val spanish = DiagnosticFormatting(LengthUnit.FEET, Locale.forLanguageTag("es-CL"))
         assertTrue(spanish.length(2.0).arguments[0].contains(','))
         assertEquals(R.string.diag_unavailable, spanish.length(Double.POSITIVE_INFINITY).resource)
         assertEquals(R.string.diag_unavailable, spanish.degrees(null).resource)
@@ -229,7 +229,7 @@ class DiagnosticsPresentationTest {
         workflow.update(null, null, false, bottom.timestampNanos + 100_000_000_000)
         val stopped = ready.copy(measurement = workflow.state, camera = ready.camera.copy(ready = false),
             acquisition = AcquisitionState(), diagnosticsOpen = true)
-        assertNull(stopped.measurement.frameId)
+        assertNull(stopped.knownHeight.endpoints.frameId)
         val p = present(stopped)
         assertEquals(R.string.diag_recorded, value(p, R.string.diag_top_capture).resource)
         assertEquals(R.string.diag_recorded, value(p, R.string.diag_bottom_capture).resource)

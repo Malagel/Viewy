@@ -21,35 +21,23 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.malagel.viewy.R
-import com.malagel.viewy.domain.KnownHeightResult
-import com.malagel.viewy.measurement.HeightUnit
-import com.malagel.viewy.measurement.MeasurementState
-import com.malagel.viewy.measurement.MeasurementStage
 
-private data class ResultContent(val estimate: KnownHeightResult.Estimate, val heightMeters: Double, val origin: KnownHeightResult.Estimate)
-
-/** Retains only result pixels/content on exit. Camera ownership remains in the single live layer. */
+/** Retains outgoing content for the fade without retaining acquisition or active controls. */
 @Composable
 internal fun MeasurementResultOverlay(
-    measurement: MeasurementState,
-    unit: HeightUnit,
+    current: ResultContent?,
     entryMemory: ResultEntryMemory,
     interactive: Boolean,
-    editingHeight: Boolean,
-    onEditHeight: () -> Unit,
-    onSurfaceCovered: (KnownHeightResult.Estimate) -> Unit,
+    settleReveal: Boolean,
+    onSurfaceCovered: (ResultIdentity) -> Unit,
 ) {
-    val result = measurement.result.takeIf { measurement.stage == MeasurementStage.RESULT }
-    val current = result?.let { ResultContent(it, measurement.heightMeters!!, measurement.resultOrigin ?: it) }
+    val currentIdentity = current?.identity
     var retained by remember { mutableStateOf(current) }
     SideEffect { if (current != null) retained = current }
     AnimatedVisibility(
@@ -58,16 +46,15 @@ internal fun MeasurementResultOverlay(
         exit = fadeOut(tween(225)),
     ) {
         val latestOnSurfaceCovered by rememberUpdatedState(onSurfaceCovered)
-        LaunchedEffect(current?.let { ResultIdentity(it.estimate) }, transition.currentState, transition.targetState, transition.isRunning) {
-            if (transition.currentState == EnterExitState.Visible &&
+        LaunchedEffect(currentIdentity, transition.currentState, transition.targetState, transition.isRunning) {
+            if (currentIdentity != null && transition.currentState == EnterExitState.Visible &&
                 transition.targetState == EnterExitState.Visible && !transition.isRunning) {
-                current?.let { latestOnSurfaceCovered(it.estimate) }
+                latestOnSurfaceCovered(currentIdentity)
             }
         }
         (current ?: retained)?.let { content ->
-            key(ResultIdentity(content.estimate)) {
-                MeasurementResultPanel(content, unit, entryMemory, current != null,
-                    interactive && current != null, editingHeight, onEditHeight)
+            key(content.identity) {
+                MeasurementResultPanel(content, entryMemory, current != null, interactive && current != null, settleReveal)
             }
         }
     }
@@ -75,33 +62,26 @@ internal fun MeasurementResultOverlay(
 
 @Composable
 private fun MeasurementResultPanel(
-    content: ResultContent, unit: HeightUnit, entryMemory: ResultEntryMemory,
-    active: Boolean, interactive: Boolean, editingHeight: Boolean, onEditHeight: () -> Unit,
+    content: ResultContent,
+    entryMemory: ResultEntryMemory,
+    active: Boolean,
+    interactive: Boolean,
+    settleReveal: Boolean,
 ) {
-    val animateEntry = remember { entryMemory.enter(content.origin) }
-    val elapsed = remember { Animatable(if (animateEntry) 0f else ResultReveal.totalMillis.toFloat()) }
+    val supportingCount = content.supportingRows.size + if (content.footer != null) 1 else 0
+    val totalMillis = ResultReveal.totalMillis(supportingCount)
+    val animateEntry = remember { entryMemory.enter(content.identity.completion) }
+    val elapsed = remember { Animatable(if (animateEntry) 0f else totalMillis.toFloat()) }
     // Unit/locale/publication changes never replace this effect. Exit cancels it immediately.
-    LaunchedEffect(active, editingHeight) {
-        if (editingHeight) elapsed.snapTo(ResultReveal.totalMillis.toFloat())
-        else if (active && elapsed.value < ResultReveal.totalMillis) {
-            elapsed.animateTo(ResultReveal.totalMillis.toFloat(), tween(ResultReveal.totalMillis, easing = LinearEasing))
+    LaunchedEffect(active, settleReveal) {
+        if (settleReveal) elapsed.snapTo(totalMillis.toFloat())
+        else if (active && elapsed.value < totalMillis) {
+            elapsed.animateTo(totalMillis.toFloat(), tween(totalMillis, easing = LinearEasing))
         }
     }
-    val locale = LocalLocale.current.platformLocale
-    val formatter = remember(content.estimate, unit, locale) {
-        ResultNumberFormatter(content.estimate.horizontalDistanceMeters, unit, locale)
-    }
-    val finalNumber = formatter.finalText
+    val primary = content.primary
     val fraction = LinearOutSlowInEasing.transform(ResultReveal.countFraction(elapsed.value))
-    val number = formatter.frameText(fraction)
-    val description = stringResource(R.string.horizontal_result, "$finalNumber ${formatter.unitLabel}")
-    val height = distanceNumberText(content.heightMeters, unit, locale)
-    val editDescription = stringResource(R.string.height_edit, height, unit.label)
-    val separation = measurementNumberText(Math.toDegrees(content.estimate.diagnostics.elevationSeparationRadians), locale)
-    val alphaHeight = ResultReveal.supportingAlpha(elapsed.value, 0)
-    val alphaSeparation = ResultReveal.supportingAlpha(elapsed.value, 1)
-    val alphaDisclaimer = ResultReveal.supportingAlpha(elapsed.value, 2)
-    val alphaDistance = if (ResultReveal.distanceVisible(elapsed.value)) 1f else 0f
+    val alphaPrimary = if (ResultReveal.primaryVisible(elapsed.value)) 1f else 0f
 
     Surface(Modifier.fillMaxSize().focusProperties { canFocus = active }
         .then(if (!active) Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
@@ -120,31 +100,26 @@ private fun MeasurementResultPanel(
             ) {
                 Spacer(Modifier.height(0.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.result_horizontal_distance), Modifier.resultReveal(alphaDistance), style = MaterialTheme.typography.titleMedium,
+                    Text(primary.title, Modifier.resultReveal(alphaPrimary), style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     // Only the final value enters semantics; count-up frames never create announcements.
-                    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = alphaDistance }.clearAndSetSemantics {
-                        if (alphaDistance > 0f) {
-                            contentDescription = description
+                    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = alphaPrimary }.clearAndSetSemantics {
+                        if (alphaPrimary > 0f) {
+                            contentDescription = primary.description
                             liveRegion = LiveRegionMode.Polite
                         }
                     }) {
-                        ResultDistance(number, formatter.layoutText, formatter.unitLabel)
+                        ResultValue(primary.frameText(fraction), primary.layoutText, primary.unitLabel)
                     }
-                    TextButton(onClick = onEditHeight, enabled = interactive && alphaHeight > 0f,
-                        colors = ButtonDefaults.textButtonColors(disabledContentColor = MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.resultReveal(alphaHeight).clearAndSetSemantics {
-                            if (active && alphaHeight > 0f) {
-                                contentDescription = editDescription
-                                role = Role.Button
-                                if (interactive) onClick { onEditHeight(); true } else disabled()
-                            }
-                        }) { Text(editDescription, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge) }
-                    Text(stringResource(R.string.result_elevation_difference, separation), Modifier.resultReveal(alphaSeparation),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center)
+                    content.supportingRows.forEachIndexed { index, row ->
+                        ResultSupportingItem(row, ResultReveal.supportingAlpha(elapsed.value, index), active, interactive)
+                    }
                 }
-                Text(stringResource(R.string.result_disclaimer), Modifier.padding(top = 20.dp).resultReveal(alphaDisclaimer),
+                // Keep the main group centered when the method has no footer.
+                val footer = content.footer
+                if (footer == null) Spacer(Modifier.height(0.dp))
+                else Text(footer, Modifier.padding(top = 20.dp)
+                    .resultReveal(ResultReveal.supportingAlpha(elapsed.value, content.supportingRows.size)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center)
             }
@@ -152,9 +127,30 @@ private fun MeasurementResultPanel(
     }
 }
 
+@Composable
+private fun ResultSupportingItem(row: ResultSupportingRow, alpha: Float, active: Boolean, interactive: Boolean) {
+    when (row) {
+        is ResultSupportingRow.Action -> TextButton(
+            onClick = row.onClick,
+            enabled = interactive && alpha > 0f,
+            colors = ButtonDefaults.textButtonColors(disabledContentColor = MaterialTheme.colorScheme.primary),
+            modifier = Modifier.resultReveal(alpha).clearAndSetSemantics {
+                if (active && alpha > 0f) {
+                    contentDescription = row.text
+                    role = Role.Button
+                    if (interactive) onClick { row.onClick(); true } else disabled()
+                }
+            },
+        ) { Text(row.text, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge) }
+        is ResultSupportingRow.Text -> Text(row.text, Modifier.resultReveal(alpha),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center)
+    }
+}
+
 /** Measure the destination once: fixed number/unit positions and tabular digits throughout counting. */
 @Composable
-internal fun ResultDistance(number: String, layoutNumber: String, unit: String) {
+internal fun ResultValue(number: String, layoutNumber: String, unit: String) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val base = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")

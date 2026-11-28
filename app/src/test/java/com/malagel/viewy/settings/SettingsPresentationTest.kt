@@ -5,6 +5,7 @@ import com.malagel.viewy.domain.ViewingDirection
 import com.malagel.viewy.measurement.*
 import com.malagel.viewy.orientation.*
 import com.malagel.viewy.ui.MeasurementUiState
+import com.malagel.viewy.ui.knownHeight
 import com.malagel.viewy.tutorial.TutorialCard
 import com.malagel.viewy.tutorial.TutorialState
 import org.junit.Assert.*
@@ -110,7 +111,7 @@ class SettingsPresentationTest {
 
     @Test fun globalUnitChangesAndSettingsBrowsingLeaveCapturesAndCalculatedResultUntouched() {
         val workflow = KnownHeightWorkflow()
-        workflow.setHeight(heightInMeters("6,125", MeasurementUnits.IMPERIAL.heightUnit)!!)
+        workflow.setHeight(lengthInMeters("6,125", MeasurementUnits.IMPERIAL.lengthUnit)!!)
         workflow.cameraReady(true)
         val quality = OrientationQuality(13, 480_000_000L, 0, 0.0, 0.0, 0.0, 3, CaptureStatus.READY)
         fun observation(z: Double, time: Long) = OrientationObservation(
@@ -129,12 +130,12 @@ class SettingsPresentationTest {
         for (destination in SettingsDestination.entries) {
             for (units in MeasurementUnits.entries) {
                 val settings = SettingsUiState(AppPreferences(units), destination)
-                assertEquals(6.125, MeasurementUnits.IMPERIAL.heightUnit.fromMeters(before.heightMeters!!), 1e-12)
-                assertTrue(settings.preferences!!.units.heightUnit.fromMeters(before.result!!.horizontalDistanceMeters) > 0)
+                assertEquals(6.125, MeasurementUnits.IMPERIAL.lengthUnit.fromMeters(before.heightMeters!!), 1e-12)
+                assertTrue(settings.preferences!!.units.lengthUnit.fromMeters(before.result!!.horizontalDistanceMeters) > 0)
                 assertSame(before, workflow.state)
-                assertSame(before.result, screen.measurement.result)
-                assertSame(top, screen.measurement.top)
-                assertSame(bottom, screen.measurement.bottom)
+                assertSame(before.result, screen.knownHeight.result)
+                assertSame(top, screen.knownHeight.endpoints.top)
+                assertSame(bottom, screen.knownHeight.endpoints.bottom)
                 assertTrue(screen.requiresCamera)
                 assertFalse(screen.acquisitionEligible)
             }
@@ -142,7 +143,7 @@ class SettingsPresentationTest {
         // Resource interruption preserves the completed immutable measurement.
         workflow.cameraReady(false)
         assertEquals(before.heightMeters, workflow.state.heightMeters)
-        assertSame(before.top, workflow.state.top)
+        assertSame(before.endpoints.top, workflow.state.endpoints.top)
         assertSame(before.result, workflow.state.result)
         assertEquals(MeasurementUnits.METRIC, MeasurementUnits.IMPERIAL.switched())
         assertEquals(MeasurementUnits.IMPERIAL, MeasurementUnits.METRIC.switched())

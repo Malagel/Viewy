@@ -1,7 +1,7 @@
 package com.malagel.viewy.ui
 
-import com.malagel.viewy.measurement.HeightEditor
-import com.malagel.viewy.measurement.HeightUnit
+import com.malagel.viewy.measurement.LengthEditor
+import com.malagel.viewy.measurement.LengthUnit
 import com.malagel.viewy.measurement.KnownHeightWorkflow
 import org.junit.Assert.*
 import org.junit.Test
@@ -9,15 +9,15 @@ import org.junit.Test
 class MeasurementWorkspaceMotionTest {
     @Test fun initialConfirmationGoesDirectlyFromKeypadToCameraWithoutAnOutgoingPrompt() {
         val workflow = KnownHeightWorkflow()
-        val editor = HeightEditor(workflow)
-        fun destination() = workspaceCover(workflow.state.heightMeters != null, editor.draft != null)
-        assertEquals(WorkspaceCover.HEIGHT_PROMPT, destination())
-        editor.open(HeightUnit.METERS)
-        assertEquals(WorkspaceCover.HEIGHT_EDITOR, destination())
+        val editor = LengthEditor()
+        fun destination() = workspaceCover(workflow.state.lengthInput.promptRequired, editor.draft != null)
+        assertEquals(WorkspaceCover.INPUT_PROMPT, destination())
+        editor.open(workflow.state.heightMeters, LengthUnit.METERS)
+        assertEquals(WorkspaceCover.LENGTH_EDITOR, destination())
         editor.key('2')
-        assertTrue(editor.confirm())
+        assertTrue(editor.confirm(workflow.beginLengthEdit()))
         assertEquals(WorkspaceCover.NONE, destination())
-        val exit = workspacePresentation(WorkspaceCover.HEIGHT_EDITOR, destination(), false)
+        val exit = workspacePresentation(WorkspaceCover.LENGTH_EDITOR, destination(), false)
         assertTrue(exit.editorBlocks)
         assertFalse(exit.editorInteractive)
         assertTrue(exit.retainCamera)
@@ -30,23 +30,23 @@ class MeasurementWorkspaceMotionTest {
         for (saved in listOf<Double?>(null, 2.0)) {
             val workflow = KnownHeightWorkflow()
             saved?.let { workflow.setHeight(it) }
-            val editor = HeightEditor(workflow)
-            editor.open(HeightUnit.METERS)
+            val editor = LengthEditor()
+            editor.open(workflow.state.heightMeters, LengthUnit.METERS)
             editor.key('9')
             editor.cancel()
             assertEquals(saved, workflow.state.heightMeters)
-            assertEquals(if (saved == null) WorkspaceCover.HEIGHT_PROMPT else WorkspaceCover.NONE,
-                workspaceCover(workflow.state.heightMeters != null, editor.draft != null))
+            assertEquals(if (saved == null) WorkspaceCover.INPUT_PROMPT else WorkspaceCover.NONE,
+                workspaceCover(workflow.state.lengthInput.promptRequired, editor.draft != null))
         }
     }
 
     @Test fun promptReturnRetainsCameraPresentationOnlyUntilTheCoverIsOpaque() {
-        val returning = workspacePresentation(WorkspaceCover.NONE, WorkspaceCover.HEIGHT_PROMPT, false)
+        val returning = workspacePresentation(WorkspaceCover.NONE, WorkspaceCover.INPUT_PROMPT, false)
         assertTrue(returning.moving)
         assertTrue(returning.retainCamera)
         assertTrue(returning.holdSnapshot)
         assertFalse(returning.opaqueCover)
-        val done = workspacePresentation(WorkspaceCover.HEIGHT_PROMPT, WorkspaceCover.HEIGHT_PROMPT, false)
+        val done = workspacePresentation(WorkspaceCover.INPUT_PROMPT, WorkspaceCover.INPUT_PROMPT, false)
         assertFalse(done.moving)
         assertFalse(done.retainCamera)
         assertTrue(done.opaqueCover)
@@ -61,7 +61,7 @@ class MeasurementWorkspaceMotionTest {
             assertTrue(moving.retainCamera)
             assertTrue(moving.editorBlocks)
         }
-        val restored = workspacePresentation(WorkspaceCover.HEIGHT_EDITOR, WorkspaceCover.HEIGHT_EDITOR, false)
+        val restored = workspacePresentation(WorkspaceCover.LENGTH_EDITOR, WorkspaceCover.LENGTH_EDITOR, false)
         assertTrue(restored.editorBlocks)
         assertTrue(restored.editorInteractive)
         assertTrue(restored.opaqueCover)

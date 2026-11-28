@@ -3,9 +3,10 @@ package com.malagel.viewy.ui
 import com.malagel.viewy.domain.KnownHeightDistance
 import com.malagel.viewy.domain.KnownHeightResult
 import com.malagel.viewy.domain.ViewingDirection
-import com.malagel.viewy.measurement.HeightDraft
-import com.malagel.viewy.measurement.HeightUnit
+import com.malagel.viewy.measurement.LengthDraft
 import com.malagel.viewy.measurement.KnownHeightWorkflow
+import com.malagel.viewy.measurement.LengthUnit
+import com.malagel.viewy.measurement.MeasurementCompletion
 import com.malagel.viewy.orientation.*
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -17,6 +18,15 @@ class ResultPresentationTest {
     private val spanish = Locale.forLanguageTag("es-CL")
     private fun estimate() = KnownHeightDistance.estimate(20.0,
         ViewingDirection(1.0, 0.0, 0.5), ViewingDirection(1.0, 0.0, 0.0)) as KnownHeightResult.Estimate
+
+    @Test fun aPrimaryLengthCanKeepBaseUnitsAtLongDistanceThresholds() {
+        val metric = ResultNumberFormatter.forLength(10_000.0, LengthUnit.METERS, Locale.US)
+        assertEquals("m", metric.unitLabel)
+        assertEquals("10,000.00", metric.finalText)
+        val imperial = ResultNumberFormatter.forLength(1609.344, LengthUnit.FEET, Locale.US)
+        assertEquals("ft", imperial.unitLabel)
+        assertEquals("5,280.00", imperial.frameText(1f))
+    }
 
     @Test fun ordinaryDecimalsTrimPaddingAndKeepNonIntegerIdentityAfterRounding() {
         val cases = mapOf(730.0 to "730", 730.5 to "730.5", 730.45 to "730.45", 7.3 to "7.3",
@@ -35,23 +45,23 @@ class ResultPresentationTest {
     }
 
     @Test fun metricImperialAndLocaleAreAppliedOnlyToPresentation() {
-        assertEquals("730.45 m", distanceText(730.45, HeightUnit.METERS, Locale.US))
-        assertEquals("10.00 ft", distanceText(3.048, HeightUnit.FEET, Locale.US))
-        assertEquals("10.01 ft", distanceText(3.05, HeightUnit.FEET, Locale.US))
-        assertEquals("1.500,00 m", distanceText(1500.0, HeightUnit.METERS, spanish))
-        assertEquals("730,45 m", distanceText(730.45, HeightUnit.METERS, spanish))
+        assertEquals("730.45 m", distanceText(730.45, LengthUnit.METERS, Locale.US))
+        assertEquals("10.00 ft", distanceText(3.048, LengthUnit.FEET, Locale.US))
+        assertEquals("10.01 ft", distanceText(3.05, LengthUnit.FEET, Locale.US))
+        assertEquals("1.500,00 m", distanceText(1500.0, LengthUnit.METERS, spanish))
+        assertEquals("730,45 m", distanceText(730.45, LengthUnit.METERS, spanish))
         assertEquals("1,6", measurementNumberText(1.6, spanish))
         assertEquals("0,00000012", measurementNumberText(0.00000012345, spanish))
     }
 
     @Test fun largeValuesNeverUseAnExponentEvenIfFeetWouldOverflowDouble() {
-        for (locale in listOf(Locale.US, spanish)) for (unit in HeightUnit.entries) {
+        for (locale in listOf(Locale.US, spanish)) for (unit in LengthUnit.entries) {
             for (value in listOf(1e8, 1e20, Double.MAX_VALUE)) {
-                val text = distanceNumberText(value, unit, locale)
+                val text = lengthNumberText(value, unit, locale)
                 assertFalse(text, text.contains('e', ignoreCase = true))
                 assertFalse(text, text.contains('∞'))
                 assertTrue(text, text.any(Char::isDigit))
-                val scaled = ResultNumberFormatter(value, unit, locale)
+                val scaled = ResultNumberFormatter.forDistance(value, unit, locale)
                 assertFalse(scaled.finalText, scaled.finalText.contains('e', ignoreCase = true))
                 assertFalse(scaled.finalText, scaled.finalText.contains('∞'))
             }
@@ -60,26 +70,26 @@ class ResultPresentationTest {
     }
 
     @Test fun resultDistanceScalesAtTenKilometersOrOneMileUsingTheUnroundedDistance() {
-        assertEquals("9,999.00 m", distanceText(9999.0, HeightUnit.METERS, Locale.US))
-        assertEquals("10.00 km", distanceText(10_000.0, HeightUnit.METERS, Locale.US))
-        assertEquals("10.73 km", distanceText(10_730.0, HeightUnit.METERS, Locale.US))
-        assertEquals("10,05 km", distanceText(10_050.0, HeightUnit.METERS, spanish))
-        assertEquals("5,279.00 ft", distanceText(1609.0392, HeightUnit.FEET, Locale.US))
-        assertEquals("1.00 mi", distanceText(1609.344, HeightUnit.FEET, Locale.US))
-        assertEquals("2.00 mi", distanceText(3218.688, HeightUnit.FEET, Locale.US))
-        assertEquals("2,50 mi", distanceText(4023.36, HeightUnit.FEET, spanish))
-        assertEquals("m", ResultNumberFormatter(Math.nextDown(10_000.0), HeightUnit.METERS, Locale.US).unitLabel)
-        assertEquals("ft", ResultNumberFormatter(Math.nextDown(1609.344), HeightUnit.FEET, Locale.US).unitLabel)
+        assertEquals("9,999.00 m", distanceText(9999.0, LengthUnit.METERS, Locale.US))
+        assertEquals("10.00 km", distanceText(10_000.0, LengthUnit.METERS, Locale.US))
+        assertEquals("10.73 km", distanceText(10_730.0, LengthUnit.METERS, Locale.US))
+        assertEquals("10,05 km", distanceText(10_050.0, LengthUnit.METERS, spanish))
+        assertEquals("5,279.00 ft", distanceText(1609.0392, LengthUnit.FEET, Locale.US))
+        assertEquals("1.00 mi", distanceText(1609.344, LengthUnit.FEET, Locale.US))
+        assertEquals("2.00 mi", distanceText(3218.688, LengthUnit.FEET, Locale.US))
+        assertEquals("2,50 mi", distanceText(4023.36, LengthUnit.FEET, spanish))
+        assertEquals("m", ResultNumberFormatter.forDistance(Math.nextDown(10_000.0), LengthUnit.METERS, Locale.US).unitLabel)
+        assertEquals("ft", ResultNumberFormatter.forDistance(Math.nextDown(1609.344), LengthUnit.FEET, Locale.US).unitLabel)
         // Object heights use base units regardless of the result-distance thresholds.
-        assertEquals("10,000", distanceNumberText(10_000.0, HeightUnit.METERS, Locale.US))
-        assertEquals("5,280", distanceNumberText(1609.344, HeightUnit.FEET, Locale.US))
+        assertEquals("10,000", lengthNumberText(10_000.0, LengthUnit.METERS, Locale.US))
+        assertEquals("5,280", lengthNumberText(1609.344, LengthUnit.FEET, Locale.US))
     }
 
     @Test fun counterKeepsItsDestinationUnitFromZeroToCompletion() {
         for ((meters, preference, label) in listOf(
-            Triple(10_000.0, HeightUnit.METERS, "km"), Triple(1609.344, HeightUnit.FEET, "mi"),
+            Triple(10_000.0, LengthUnit.METERS, "km"), Triple(1609.344, LengthUnit.FEET, "mi"),
         )) {
-            val formatter = ResultNumberFormatter(meters, preference, Locale.US)
+            val formatter = ResultNumberFormatter.forDistance(meters, preference, Locale.US)
             assertEquals("0.00", formatter.frameText(0f))
             repeat(101) { frame ->
                 formatter.frameText(frame / 100f)
@@ -94,29 +104,29 @@ class ResultPresentationTest {
             9.8 to "9.80", 9.0 to "9.00", 9.801 to "9.80", 9.999 to "10.00",
             730.5 to "730.50", 0.0012345 to "0.0012",
         )) {
-            val formatter = ResultNumberFormatter(meters, HeightUnit.METERS, Locale.US)
+            val formatter = ResultNumberFormatter.forDistance(meters, LengthUnit.METERS, Locale.US)
             assertEquals(expected, formatter.finalText)
             assertEquals(expected, formatter.layoutText)
             assertEquals(expected, formatter.frameText(1f))
         }
-        val english = ResultNumberFormatter(9.8, HeightUnit.METERS, Locale.US)
+        val english = ResultNumberFormatter.forDistance(9.8, LengthUnit.METERS, Locale.US)
         assertEquals("0.00", english.frameText(0f))
         assertEquals("4.90", english.frameText(0.5f))
-        assertEquals("9.80 m", distanceText(9.8, HeightUnit.METERS, Locale.US))
-        assertEquals("9,80 m", distanceText(9.8, HeightUnit.METERS, spanish))
-        assertEquals("1.00 ft", distanceText(0.3048, HeightUnit.FEET, Locale.US))
-        assertEquals("10.50 km", distanceText(10_500.0, HeightUnit.METERS, Locale.US))
-        assertEquals("1.50 mi", distanceText(2414.016, HeightUnit.FEET, Locale.US))
+        assertEquals("9.80 m", distanceText(9.8, LengthUnit.METERS, Locale.US))
+        assertEquals("9,80 m", distanceText(9.8, LengthUnit.METERS, spanish))
+        assertEquals("1.00 ft", distanceText(0.3048, LengthUnit.FEET, Locale.US))
+        assertEquals("10.50 km", distanceText(10_500.0, LengthUnit.METERS, Locale.US))
+        assertEquals("1.50 mi", distanceText(2414.016, LengthUnit.FEET, Locale.US))
         // Secondary quantities and editable height keep their existing compact precision policy.
-        assertEquals("9.8", distanceNumberText(9.8, HeightUnit.METERS, Locale.US))
+        assertEquals("9.8", lengthNumberText(9.8, LengthUnit.METERS, Locale.US))
         assertEquals("1.6", measurementNumberText(1.6, Locale.US))
-        assertEquals("9.8", HeightDraft.open(9.8, HeightUnit.METERS).displayText(Locale.US))
+        assertEquals("9.8", LengthDraft.open(9.8, LengthUnit.METERS).displayText(Locale.US))
     }
 
     @Test fun counterUsesStablePrecisionAndEndsAtExactlyTheNormalFormattedValue() {
         for (value in listOf(730.0, 730.001, 999.999, 0.0000012345, 1609.344, 10_000.0, 1e20)) {
-            for (locale in listOf(Locale.US, spanish)) for (unit in HeightUnit.entries) {
-                val formatter = ResultNumberFormatter(value, unit, locale)
+            for (locale in listOf(Locale.US, spanish)) for (unit in LengthUnit.entries) {
+                val formatter = ResultNumberFormatter.forDistance(value, unit, locale)
                 assertEquals(0.0, NumberFormat.getNumberInstance(locale).parse(formatter.frameText(0f))!!.toDouble(), 0.0)
                 assertEquals(distanceText(value, unit, locale), "${formatter.frameText(1f)} ${formatter.unitLabel}")
                 val parser = NumberFormat.getNumberInstance(locale)
@@ -133,35 +143,36 @@ class ResultPresentationTest {
         }
     }
 
-    @Test fun entriesAreConsumedOncePerResultReferenceAcrossUnrelatedUpdatesAndInterruptedEntry() {
-        val result = estimate()
+    @Test fun remountDoesNotReplayAnInterruptedEntryAndRestoredHostsStartSettled() {
+        val completion = MeasurementCompletion()
         val memory = ResultEntryMemory(null)
-        assertTrue(memory.enter(result))
-        repeat(20) {
-            // Unit changes, locale changes, sensor publications and remounting keep the estimate.
-            distanceText(result.horizontalDistanceMeters, HeightUnit.FEET, spanish)
-            assertFalse(memory.enter(result))
-        }
-        assertTrue(memory.enter(estimate())) // A new measurement may have the same numerical value.
-        assertFalse(ResultEntryMemory(result).enter(result)) // Activity recreation initializes settled.
+        assertTrue(memory.enter(completion))
+        assertFalse(memory.enter(completion))
+        assertFalse(ResultEntryMemory(completion).enter(completion))
     }
 
-    @Test fun equalGeometryFromANewCaptureReplacesEvenAnUnfinishedExit() {
+    @Test fun presentationIdentityUsesBothCompletionAndRevisionReferences() {
+        val completion = MeasurementCompletion()
+        val nextCompletion = MeasurementCompletion()
         val first = estimate()
         val next = estimate()
         assertEquals(first, next)
-        assertEquals(ResultIdentity(first), ResultIdentity(first))
-        assertEquals(ResultIdentity(first).hashCode(), ResultIdentity(first).hashCode())
-        assertNotEquals(ResultIdentity(first), ResultIdentity(next))
-        val memory = ResultEntryMemory(first)
-        assertTrue(memory.enter(next))
-        assertFalse(memory.enter(next))
+        val identity = ResultIdentity(completion, first)
+        val rebuilt = ResultIdentity(completion, first)
+        assertEquals(identity, rebuilt)
+        assertEquals(identity.hashCode(), rebuilt.hashCode())
+        assertNotEquals(identity, ResultIdentity(completion, next))
+        assertNotEquals(identity, ResultIdentity(nextCompletion, first))
+        assertNotEquals(identity, ResultIdentity(nextCompletion, next))
+        val memory = ResultEntryMemory(completion)
+        assertTrue(memory.enter(nextCompletion))
+        assertFalse(memory.enter(nextCompletion))
     }
 
     @Test fun revealSequenceKeepsLaterContentHiddenUntilPreviousContentFinishes() {
-        assertFalse(ResultReveal.distanceVisible(0f))
-        assertFalse(ResultReveal.distanceVisible(ResultReveal.entranceMillis - 1f))
-        assertTrue(ResultReveal.distanceVisible(ResultReveal.entranceMillis.toFloat()))
+        assertFalse(ResultReveal.primaryVisible(0f))
+        assertFalse(ResultReveal.primaryVisible(ResultReveal.entranceMillis - 1f))
+        assertTrue(ResultReveal.primaryVisible(ResultReveal.entranceMillis.toFloat()))
         assertEquals(0f, ResultReveal.countFraction(ResultReveal.entranceMillis.toFloat()), 0f)
         assertEquals(0.5f, ResultReveal.countFraction(ResultReveal.entranceMillis + ResultReveal.countMillis / 2f), 0f)
         assertEquals(0f, ResultReveal.countFraction(0f), 0f)
@@ -175,11 +186,21 @@ class ResultPresentationTest {
             assertEquals(1f, ResultReveal.supportingAlpha(start + 180f, index), 0f)
             for (later in index + 1..2) assertEquals(0f, ResultReveal.supportingAlpha(start + 180f, later), 0f)
         }
-        // Compose reaches the same final timeline frame immediately at animation scale zero.
-        assertEquals(1f, ResultReveal.countFraction(ResultReveal.totalMillis.toFloat()), 0f)
-        (0..2).forEach { assertEquals(1f, ResultReveal.supportingAlpha(ResultReveal.totalMillis.toFloat(), it), 0f) }
     }
-    @Test fun correctedEstimateUsesOriginalCompletionForEntryAndRecreatedHostsStartSettled() {
+
+    @Test fun revealEndsAtTheLastPresentItemOrAtTheCounterWhenThereAreNoSupportingItems() {
+        for (size in 0..5) {
+            val end = ResultReveal.totalMillis(size).toFloat()
+            assertTrue(ResultReveal.primaryVisible(end))
+            assertEquals(1f, ResultReveal.countFraction(end), 0f)
+            for (index in 0 until size) {
+                assertEquals(1f, ResultReveal.supportingAlpha(end, index), 0f)
+            }
+            assertEquals(0f, ResultReveal.supportingAlpha(end, size), 0f)
+        }
+    }
+
+    @Test fun correctedEstimateRevisesContentWithoutStartingANewEntry() {
         val workflow = KnownHeightWorkflow()
         workflow.setHeight(2.0)
         workflow.cameraReady(true)
@@ -193,12 +214,21 @@ class ResultPresentationTest {
             workflow.capture(CaptureResult.Captured(observation), time)
         }
         val original = workflow.state.result!!
-        assertTrue(memory.enter(workflow.state.resultOrigin!!))
+        val completion = workflow.state.completion!!
+        val originalIdentity = ResultIdentity(completion, original)
+        assertTrue(memory.enter(completion))
+        assertTrue(workflow.correctCompletedHeight(2.0))
+        assertEquals(originalIdentity, ResultIdentity(workflow.state.completion!!, workflow.state.result!!))
         assertTrue(workflow.correctCompletedHeight(4.0))
-        assertNotEquals(ResultIdentity(original), ResultIdentity(workflow.state.result!!))
-        assertSame(original, workflow.state.resultOrigin)
-        assertFalse(memory.enter(workflow.state.resultOrigin!!))
-        val recreated = ResultEntryMemory(workflow.state.resultOrigin)
-        assertFalse(recreated.enter(workflow.state.resultOrigin!!))
+        assertSame(completion, workflow.state.completion)
+        assertNotEquals(originalIdentity, ResultIdentity(completion, workflow.state.result!!))
+        assertFalse(memory.enter(completion))
+        assertFalse(ResultEntryMemory(workflow.state.completion).enter(completion))
+        assertTrue(workflow.correctCompletedHeight(2.0))
+        val corrected = workflow.state.result!!
+        assertEquals(original, corrected)
+        assertSame(completion, workflow.state.completion)
+        assertNotEquals(originalIdentity, ResultIdentity(completion, corrected))
+        assertFalse(memory.enter(completion))
     }
 }

@@ -17,18 +17,18 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.malagel.viewy.R
 import com.malagel.viewy.domain.MeasurementMethod
-import com.malagel.viewy.measurement.HeightUnit
+import com.malagel.viewy.measurement.LengthUnit
 
 /** Host-window overlay, like Settings: the measurement and its preview keep their bounds/owner. */
 @Composable
 internal fun DiagnosticsScreen(
-    state: MeasurementUiState, unit: HeightUnit, cameraPermission: Boolean,
+    state: MeasurementUiState, unit: LengthUnit, cameraPermission: Boolean,
     onBack: () -> Unit, backdropOnly: Boolean = false, interactive: Boolean = true,
 ) {
     BackHandler(enabled = !backdropOnly && interactive, onBack = onBack)
     val title = stringResource(R.string.diag_title)
     val locale = LocalLocale.current.platformLocale
-    val presentation = remember(state.selection.activeMethod, state.measurement, state.camera, state.acquisition, unit, locale, cameraPermission) {
+    val presentation = remember(state, unit, locale, cameraPermission) {
         diagnosticsPresentation(state, unit, locale, cameraPermission)
     }
     val semantics = if (backdropOnly) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {}

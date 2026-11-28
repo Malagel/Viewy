@@ -31,24 +31,31 @@ class MeasurementResourcesTest {
             selection = MeasurementSelection().browse(method.mode).activate(method), resumed = true,
             visibility = MeasurementVisibility(surfaceVisible = true, windowFocused = true, permissionGranted = true),
         )
-        val resources = MeasurementResources(workflow, {
-            starts++
-            sensorToken = registration.begin()
-        }, {
-            stops++
-            registration.invalidate()
-            workflow.update(null, null, false, now)
-        }, schedule = { delay, action ->
-            val retry = Retry(delay, action)
-            scheduled += retry
-            val cancel: () -> Unit = { retry.canceled = true }
-            cancel
-        }, onChanged = { publications++ })
+        val resources = MeasurementResources(
+            onCameraReady = workflow::cameraReady,
+            startOrientation = {
+                starts++
+                sensorToken = registration.begin()
+            },
+            stopOrientation = {
+                stops++
+                registration.invalidate()
+                workflow.update(null, null, false, now)
+            },
+            schedule = { delay, action ->
+                val retry = Retry(delay, action)
+                scheduled += retry
+                val cancel: () -> Unit = { retry.canceled = true }
+                cancel
+            },
+            zoomLocked = { workflow.state.cameraUse.zoomLocked },
+            onChanged = { publications++ },
+        )
 
         fun reconcile() {
-            ui = ui.copy(measurement = workflow.state)
+            ui = ui.copy(measurement = workflow.state.takeIf { ui.selection.activeMethod != null })
             resources.reconcile(ui.acquisitionEligible, ui.requiresOrientation,
-                ui.resumed && ui.visibility.surfaceVisible && ui.visibility.windowFocused && !ui.measurement.completed)
+                ui.resumed && ui.visibility.surfaceVisible && ui.visibility.windowFocused && !ui.completed)
         }
 
         fun bind(): Long {
@@ -68,6 +75,12 @@ class MeasurementResourcesTest {
             workflow.capture(CaptureResult.Captured(observation), now)
             reconcile()
             now += 1_000_000_000L
+        }
+
+        fun openLengthEditor(editor: LengthEditor): (Double) -> Boolean {
+            val apply = workflow.beginLengthEdit()
+            editor.open(workflow.state.lengthInput.meters, LengthUnit.METERS)
+            return apply
         }
     }
 
@@ -91,7 +104,7 @@ class MeasurementResourcesTest {
             val token = h.resources.startPreview(release = release::release)!!
             assertTrue(h.resources.previewChanged(token, camera))
             when (destination) {
-                "editor" -> h.ui = h.ui.copy(visibility = h.ui.visibility.copy(heightEditing = true))
+                "editor" -> h.ui = h.ui.copy(visibility = h.ui.visibility.copy(inputEditing = true))
                 "result" -> { h.capture(0.5); h.capture(0.0) }
                 "home" -> {
                     h.workflow.clear()
@@ -158,22 +171,22 @@ class MeasurementResourcesTest {
             val sensor = h.sensorToken
             h.capture(0.5)
             if (completed) h.capture(0.0)
-            val editor = HeightEditor(h.workflow)
-            editor.open(HeightUnit.METERS)
+            val editor = LengthEditor()
+            h.openLengthEditor(editor)
             editor.key('9')
             editor.cancel()
             h.workflow.clear()
-            h.ui = h.ui.copy(selection = h.ui.selection.openModes(), heightEditor = null)
+            h.ui = h.ui.copy(selection = h.ui.selection.openModes(), lengthDraft = null)
             h.resources.clear()
             h.reconcile()
             assertNull(h.ui.selection.activeMethod)
             assertNull(h.workflow.state.heightMeters)
-            assertNull(h.workflow.state.top)
-            assertNull(h.workflow.state.bottom)
+            assertNull(h.workflow.state.endpoints.top)
+            assertNull(h.workflow.state.endpoints.bottom)
             assertNull(h.workflow.state.result)
-            assertNull(h.workflow.state.resultOrigin)
-            assertNull(h.workflow.state.latest)
-            assertNull(h.workflow.state.notice)
+            assertNull(h.workflow.state.completion)
+            assertNull(h.workflow.state.endpoints.latest)
+            assertNull(h.workflow.state.endpoints.notice)
             assertNull(h.resources.camera.mapping)
             assertFalse(h.resources.camera.zoom.available)
             assertFalse(h.resources.previewChanged(token, camera))
@@ -181,13 +194,13 @@ class MeasurementResourcesTest {
             assertNull(h.resources.startPreview { fail("Home bound a camera") })
             h.ui = h.ui.copy(selection = h.ui.selection.browse(method.mode).activate(method))
             h.reconcile()
-            assertFalse(h.ui.heightConfigured)
+            assertTrue(h.ui.inputPromptRequired)
             assertFalse(h.ui.acquisitionEligible)
             assertNull(h.resources.startPreview { fail("Reentry skipped fresh height entry") })
-            editor.open(HeightUnit.METERS)
+            val apply = h.openLengthEditor(editor)
             assertEquals("", editor.draft!!.text)
             editor.key('3')
-            assertTrue(editor.confirm())
+            assertTrue(editor.confirm(apply))
             val fresh = h.bind()
             assertNotEquals(token, fresh)
             h.resources.stopPreview(token)
@@ -207,7 +220,7 @@ class MeasurementResourcesTest {
             // Only a decorative snapshot may outlive clear; no callback or resource owns the fade.
             assertEquals(listOf(animate), h.releases)
             assertNull(h.workflow.state.heightMeters)
-            assertNull(h.workflow.state.top)
+            assertNull(h.workflow.state.endpoints.top)
             assertFalse(h.resources.camera.ready)
             assertFalse(h.resources.previewChanged(token, camera))
             assertFalse(h.registration.accepts(sensor))
@@ -224,6 +237,21 @@ class MeasurementResourcesTest {
         }
     }
 
+    @Test fun cameraReadinessWithoutMappedOrientationDoesNotStartSensors() {
+        val h = Harness()
+        h.resources.reconcile(cameraEligible = true, requiresOrientation = false, animateRelease = false)
+        val token = h.resources.startPreview {}!!
+        assertFalse(h.workflow.state.endpoints.cameraReady)
+
+        assertTrue(h.resources.previewChanged(token, camera.copy(mapping = null)))
+        assertTrue(h.workflow.state.endpoints.cameraReady)
+        assertEquals(0, h.starts)
+
+        h.resources.stopPreview(token)
+        assertFalse(h.workflow.state.endpoints.cameraReady)
+        assertEquals(0, h.stops)
+    }
+
     @Test fun zoomUsesCurrentOwnerLocksAfterTopAndUnlocksAfterRestartOrInvalidation() {
         val h = Harness()
         h.reconcile()
@@ -238,7 +266,7 @@ class MeasurementResourcesTest {
         h.resources.previewChanged(token, zoomCamera.copy(zoom = zoomCamera.zoom.copy(ratio = 2f, settled = false)))
         h.sample(0.5)
         val ui = h.ui.copy(measurement = h.workflow.state, camera = h.resources.camera)
-        assertTrue(ui.measurement.canCapture)
+        assertTrue(ui.measurement?.canCapture == true)
         assertFalse(ui.canCapture)
         h.resources.previewChanged(token, zoomCamera.copy(zoom = zoomCamera.zoom.copy(ratio = 2f)))
         assertTrue(ui.copy(camera = h.resources.camera).canCapture)
@@ -256,7 +284,7 @@ class MeasurementResourcesTest {
         // Pair expiry is an invalidation that allows zoom again without a rebind.
         h.now += 16_000_000_000L
         h.sample(0.0)
-        assertNull(h.workflow.state.top)
+        assertNull(h.workflow.state.endpoints.top)
         h.resources.requestZoom(4f)
         assertEquals(listOf(2f, 3f, 4f), requested)
         h.capture(0.5)
@@ -273,7 +301,7 @@ class MeasurementResourcesTest {
         val overlays = listOf(
             base.copy(visibility = base.visibility.copy(covered = true)), // Settings, diagnostics exit, status
             base.copy(diagnosticsOpen = true),
-            base.copy(visibility = base.visibility.copy(heightEditing = true)),
+            base.copy(visibility = base.visibility.copy(inputEditing = true)),
             base.copy(selection = base.selection.openModes()),
             base.copy(tutorial = TutorialState(card = TutorialCard(1, method))),
             base.copy(tutorial = TutorialState(pendingMethod = method)),
@@ -284,22 +312,22 @@ class MeasurementResourcesTest {
                 val oldPreview = h.bind()
                 val oldSensor = h.sensorToken
                 h.capture(0.5)
-                assertNotNull(h.workflow.state.top)
+                assertNotNull(h.workflow.state.endpoints.top)
                 h.ui = overlay
                 h.reconcile()
                 val epoch = h.resources.previewEpoch
                 repeat(3) { h.reconcile() }
                 assertEquals(epoch, h.resources.previewEpoch)
-                assertNull(h.workflow.state.top)
-                assertEquals(MeasurementNotice.ACQUISITION_SUSPENDED, h.workflow.state.notice)
-                assertNull(h.workflow.state.latest)
-                assertNull(h.workflow.state.frameId)
+                assertNull(h.workflow.state.endpoints.top)
+                assertEquals(MeasurementNotice.ACQUISITION_SUSPENDED, h.workflow.state.endpoints.notice)
+                assertNull(h.workflow.state.endpoints.latest)
+                assertNull(h.workflow.state.endpoints.frameId)
                 assertEquals(2.0, h.workflow.state.heightMeters!!, 0.0)
                 assertFalse(h.resources.camera.ready)
                 assertFalse(h.resources.previewChanged(oldPreview, camera))
                 assertFalse(h.registration.accepts(oldSensor))
                 h.sample(0.0, oldSensor)
-                assertNull(h.workflow.state.latest)
+                assertNull(h.workflow.state.endpoints.latest)
                 h.ui = base
                 h.reconcile()
                 assertFalse(h.workflow.state.canCapture)
@@ -318,7 +346,7 @@ class MeasurementResourcesTest {
         h.capture(0.0)
         val completed = h.workflow.state
         assertNotNull(completed.result)
-        assertNull(completed.notice)
+        assertNull(completed.endpoints.notice)
         assertFalse(h.resources.camera.ready)
         assertEquals(listOf(false), h.releases) // Completion needs no decorative camera snapshot.
         assertFalse(h.resources.previewChanged(old, camera))
@@ -330,8 +358,8 @@ class MeasurementResourcesTest {
             assertNull(h.resources.startPreview { fail("Completed measurement rebound") })
             h.sample(1.0, sensor)
             assertSame(completed.result, h.workflow.state.result)
-            assertSame(completed.top, h.workflow.state.top)
-            assertSame(completed.bottom, h.workflow.state.bottom)
+            assertSame(completed.endpoints.top, h.workflow.state.endpoints.top)
+            assertSame(completed.endpoints.bottom, h.workflow.state.endpoints.bottom)
         }
         assertEquals(1, h.starts)
         assertEquals(1, h.stops)
@@ -385,7 +413,7 @@ class MeasurementResourcesTest {
             if (!h.ui.resumed || !h.ui.visibility.windowFocused || !h.ui.visibility.surfaceVisible) {
                 assertFalse(h.releases.single())
             }
-            assertNull(h.workflow.state.top)
+            assertNull(h.workflow.state.endpoints.top)
             assertFalse(h.resources.previewChanged(token, camera))
             assertNull(h.resources.startPreview { fail("Acquisition while hidden") })
             h.ui = base
@@ -402,7 +430,7 @@ class MeasurementResourcesTest {
         h.capture(0.5)
         h.resources.previewChanged(token, camera.copy(ready = false, failed = true))
         assertEquals(1, h.stops)
-        assertNull(h.workflow.state.top)
+        assertNull(h.workflow.state.endpoints.top)
         h.scheduled.single().action()
         val next = h.bind()
         assertFalse(h.resources.previewChanged(token, camera))
@@ -413,7 +441,7 @@ class MeasurementResourcesTest {
         h.workflow.restart(MeasurementNotice.SENSOR_RESTARTED)
         h.resources.restartOrientation()
         assertFalse(h.registration.accepts(sensor))
-        assertNull(h.workflow.state.top)
+        assertNull(h.workflow.state.endpoints.top)
         assertFalse(h.workflow.state.canCapture)
         assertTrue(h.resources.previewChanged(next, camera))
         h.sample(0.5)
@@ -463,7 +491,7 @@ class MeasurementResourcesTest {
         val transitions = listOf(
             base.copy(resumed = false),
             base.copy(visibility = base.visibility.copy(covered = true)),
-            base.copy(visibility = base.visibility.copy(heightEditing = true)),
+            base.copy(visibility = base.visibility.copy(inputEditing = true)),
             base.copy(visibility = base.visibility.copy(permissionGranted = false)),
             base.copy(visibility = base.visibility.copy(windowFocused = false)),
             base.copy(visibility = base.visibility.copy(surfaceVisible = false)),
@@ -477,7 +505,7 @@ class MeasurementResourcesTest {
                 val token = h.bind()
                 h.capture(0.5)
                 h.resources.previewChanged(token, CameraPreviewState(failed = true))
-                assertNull(h.workflow.state.top)
+                assertNull(h.workflow.state.endpoints.top)
                 val pending = h.scheduled.last()
                 h.ui = hidden
                 h.reconcile()
@@ -547,7 +575,7 @@ class MeasurementResourcesTest {
         val base = h.ui
         val hidden = listOf(
             base.copy(visibility = base.visibility.copy(covered = true)),
-            base.copy(visibility = base.visibility.copy(heightEditing = true)),
+            base.copy(visibility = base.visibility.copy(inputEditing = true)),
             base.copy(selection = base.selection.openModes()),
             base.copy(tutorial = TutorialState(card = TutorialCard(1, method))),
             base.copy(diagnosticsOpen = true), base.copy(resumed = false),
@@ -557,42 +585,42 @@ class MeasurementResourcesTest {
             h.sample(0.5)
             h.ui = overlay
             h.reconcile()
-            assertNull(h.workflow.state.notice)
+            assertNull(h.workflow.state.endpoints.notice)
             h.ui = base
             h.bind()
             h.sample(0.5)
-            assertNull(h.workflow.state.notice)
+            assertNull(h.workflow.state.endpoints.notice)
         }
     }
-    @Test fun heightDraftSuspendsImmediatelyRevokesLateCallbacksAndKeepsInterruptionNotice() {
+    @Test fun lengthDraftSuspendsImmediatelyRevokesLateCallbacksAndKeepsInterruptionNotice() {
         for (confirm in listOf(false, true)) {
             val h = Harness()
             val token = h.bind()
             h.capture(0.5)
-            val editor = HeightEditor(h.workflow)
-            editor.open(HeightUnit.METERS)
+            val editor = LengthEditor()
+            val apply = h.openLengthEditor(editor)
             // The draft alone gates acquisition, even before the view reports transition coverage.
-            h.ui = h.ui.copy(heightEditor = editor.draft)
+            h.ui = h.ui.copy(lengthDraft = editor.draft)
             h.reconcile()
             assertFalse(h.ui.acquisitionEligible)
             assertFalse(h.ui.canCapture)
             assertTrue(h.ui.canOpenSettings)
             assertTrue(h.ui.canOpenHelp)
-            assertNull(h.workflow.state.top)
-            assertEquals(MeasurementNotice.ACQUISITION_SUSPENDED, h.workflow.state.notice)
+            assertNull(h.workflow.state.endpoints.top)
+            assertEquals(MeasurementNotice.ACQUISITION_SUSPENDED, h.workflow.state.endpoints.notice)
             assertFalse(h.resources.previewChanged(token, camera))
             assertNull(h.resources.startPreview { fail("Editor bound a camera") })
             editor.backspace()
             editor.key('4')
-            if (confirm) assertTrue(editor.confirm()) else editor.cancel()
-            h.ui = h.ui.copy(heightEditor = null, visibility = h.ui.visibility.copy(heightEditing = true))
+            if (confirm) assertTrue(editor.confirm(apply)) else editor.cancel()
+            h.ui = h.ui.copy(lengthDraft = null, visibility = h.ui.visibility.copy(inputEditing = true))
             h.reconcile()
             assertNull(h.resources.startPreview { fail("Exiting editor bound a camera") })
-            h.ui = h.ui.copy(visibility = h.ui.visibility.copy(heightEditing = false))
+            h.ui = h.ui.copy(visibility = h.ui.visibility.copy(inputEditing = false))
             h.bind()
             assertEquals(if (confirm) 4.0 else 2.0, h.workflow.state.heightMeters!!, 0.0)
-            assertEquals(MeasurementNotice.ACQUISITION_SUSPENDED, h.workflow.state.notice)
-            assertNull(h.workflow.state.top)
+            assertEquals(MeasurementNotice.ACQUISITION_SUSPENDED, h.workflow.state.endpoints.notice)
+            assertNull(h.workflow.state.endpoints.top)
         }
     }
 
@@ -604,21 +632,21 @@ class MeasurementResourcesTest {
             h.capture(0.0)
             val completed = h.workflow.state
             val starts = h.starts
-            val editor = HeightEditor(h.workflow)
-            editor.open(HeightUnit.METERS)
-            h.ui = h.ui.copy(heightEditor = editor.draft)
+            val editor = LengthEditor()
+            val apply = h.openLengthEditor(editor)
+            h.ui = h.ui.copy(lengthDraft = editor.draft)
             h.reconcile()
             editor.backspace()
             editor.key('4')
-            if (confirm) assertTrue(editor.confirm()) else editor.cancel()
-            h.ui = h.ui.copy(heightEditor = null)
+            if (confirm) assertTrue(editor.confirm(apply)) else editor.cancel()
+            h.ui = h.ui.copy(lengthDraft = null)
             h.reconcile()
             assertEquals(starts, h.starts)
             assertNull(h.resources.startPreview { fail("Height correction restarted the camera") })
             assertFalse(h.ui.acquisitionEligible)
-            assertSame(completed.top, h.workflow.state.top)
-            assertSame(completed.bottom, h.workflow.state.bottom)
-            assertSame(completed.resultOrigin, h.workflow.state.resultOrigin)
+            assertSame(completed.endpoints.top, h.workflow.state.endpoints.top)
+            assertSame(completed.endpoints.bottom, h.workflow.state.endpoints.bottom)
+            assertSame(completed.completion, h.workflow.state.completion)
             if (!confirm) assertSame(completed.result, h.workflow.state.result)
         }
     }
@@ -629,13 +657,13 @@ class MeasurementResourcesTest {
             h.capture(0.5)
             if (completed) h.capture(0.0)
             val saved = h.workflow.state
-            val editor = HeightEditor(h.workflow)
-            editor.open(HeightUnit.METERS)
+            val editor = LengthEditor()
+            h.openLengthEditor(editor)
             editor.backspace()
             "1.23456789".forEach(editor::key)
             editor.switchUnit()
             val draft = editor.draft!!
-            h.ui = h.ui.copy(heightEditor = draft, visibility = h.ui.visibility.copy(heightEditing = true))
+            h.ui = h.ui.copy(lengthDraft = draft, visibility = h.ui.visibility.copy(inputEditing = true))
             h.reconcile()
             val editing = h.ui
             repeat(3) {
@@ -645,21 +673,21 @@ class MeasurementResourcesTest {
                     else -> editing.withDiagnostics(true, true)
                 }
                 h.reconcile()
-                assertFalse(h.ui.canEditHeight)
+                assertFalse(h.ui.canEditLength)
                 assertSame(draft, editor.draft)
-                assertSame(draft, h.ui.heightEditor)
+                assertSame(draft, h.ui.lengthDraft)
                 assertEquals(saved.heightMeters, h.workflow.state.heightMeters)
                 assertSame(saved.result, h.workflow.state.result)
                 assertFalse(h.ui.acquisitionEligible)
                 assertFalse(h.resources.previewChanged(token, camera))
                 h.ui = editing
                 h.reconcile()
-                assertTrue(h.ui.canEditHeight)
+                assertTrue(h.ui.canEditLength)
                 assertSame(draft, editor.draft)
                 assertFalse(h.ui.acquisitionEligible)
                 assertNull(h.resources.startPreview { fail("Overlay return revived the camera behind the editor") })
             }
-            if (!completed) assertNull(h.workflow.state.top) // Existing interruption rule still applies.
+            if (!completed) assertNull(h.workflow.state.endpoints.top) // Existing interruption rule still applies.
             editor.cancel()
             assertEquals(saved.heightMeters, h.workflow.state.heightMeters)
             assertSame(saved.result, h.workflow.state.result)

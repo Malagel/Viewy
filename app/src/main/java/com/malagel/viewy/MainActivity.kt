@@ -66,7 +66,7 @@ class MainActivity : AppCompatActivity() {
                                     OnboardingScreen(introduction, onboarding, preferences, settings::completeOnboarding, settings::retryLoading,
                                         animateEntry = savedInstanceState == null)
                                 } else {
-                                    ViewyScreen(state, measurement, loaded.units.heightUnit, settings::open,
+                                    ViewyScreen(state, measurement, loaded.units.lengthUnit, settings::open,
                                         diagnosticsEnabled = loaded.diagnosticsEnabled,
                                         settingsOpen = preferences.destination != SettingsDestination.CLOSED,
                                         settingsContent = { backdropOnly, interactive -> SettingsScreen(preferences, settings, backdropOnly, interactive) },

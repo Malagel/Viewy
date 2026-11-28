@@ -60,7 +60,7 @@ class PreviewZoomTest {
             assertFalse(zoom.state.settled)
         }
         assertNotNull(zoom.reset(1f, 1f))
-        assertFalse(zoom.state.editable(true, false, false))
+        assertFalse(zoom.state.editable(true, false))
         assertNull(zoom.request(Float.NaN))
     }
 
@@ -139,12 +139,11 @@ class PreviewZoomTest {
         assertTrue(zoom.settle(reopened, 1350))
     }
 
-    @Test fun topLocksZoomUntilInvalidatedAndCompletionHidesEditing() {
+    @Test fun callerCanLockZoomIndependentlyOfCameraReadiness() {
         val zoom = PreviewZoomSession().apply { reset(1f, 4f) }.state
-        assertTrue(zoom.editable(true, false, false))
-        assertFalse(zoom.editable(true, true, false))
-        assertFalse(zoom.editable(true, true, true))
-        assertFalse(zoom.editable(false, false, false))
-        assertTrue(zoom.editable(true, false, false))
+        assertTrue(zoom.editable(true, false))
+        assertFalse(zoom.editable(true, true))
+        assertFalse(zoom.editable(false, false))
+        assertTrue(zoom.editable(true, false))
     }
 }

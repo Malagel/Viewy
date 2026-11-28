@@ -8,6 +8,7 @@ import kotlin.math.hypot
 
 /** Presents workflow failures, persistent angle restrictions and sustained-movement assistance. */
 internal class MeasurementGuidance(private val correctionTimeoutMillis: () -> Long = { 5_000L }) {
+    private var activation: Long? = null
     private var seenNoticeId = 0L
     private var pending: MeasurementNotice? = null
     private var correction: Int? = null
@@ -21,7 +22,16 @@ internal class MeasurementGuidance(private val correctionTimeoutMillis: () -> Lo
     /** Uses existing state publications for expiry; no presentation timer or sensor work. */
     @StringRes
     fun update(state: MeasurementUiState, nowMillis: Long): Int? {
-        val measurement = state.measurement
+        val measurement = state.endpointCapture
+        if (activation != state.methodActivationId || measurement == null) {
+            activation = state.methodActivationId
+            seenNoticeId = 0L
+            pending = null
+            correction = null
+            stage = null
+            resetMovement()
+        }
+        if (measurement == null) return null
         val newEvent = measurement.noticeId != seenNoticeId
         seenNoticeId = measurement.noticeId
         if (stage != measurement.stage || (newEvent && measurement.notice == null)) resetMovement()
@@ -103,8 +113,11 @@ internal fun noticeResource(notice: MeasurementNotice): Int = when (notice) {
 
 /** The reserved caption area stays put while editing suppresses its live instruction. */
 @StringRes
-internal fun stageInstruction(state: MeasurementState, editingHeight: Boolean): Int? = when {
-    editingHeight || state.heightMeters == null || state.completed -> null
-    state.stage == MeasurementStage.TOP -> R.string.measurement_stage_top
+internal fun stageInstruction(state: EndpointMeasurementSnapshot, editing: Boolean): Int? = when {
+    editing || state.lengthInput?.promptRequired == true || state.completed -> null
+    state.endpoints.stage == MeasurementStage.TOP -> R.string.measurement_stage_top
     else -> R.string.measurement_stage_bottom
 }
+
+internal val MeasurementUiState.endpointCapture: EndpointCaptureState?
+    get() = (measurement as? EndpointMeasurementSnapshot)?.endpoints

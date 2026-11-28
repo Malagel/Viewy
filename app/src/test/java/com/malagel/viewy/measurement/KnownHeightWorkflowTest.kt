@@ -36,10 +36,10 @@ class KnownHeightWorkflowTest {
         val w = workflow()
         assertTrue(w.state.canCapture)
         val a = top(w)
-        assertEquals(MeasurementStage.BOTTOM, w.state.stage)
+        assertEquals(MeasurementStage.BOTTOM, w.state.endpoints.stage)
         bottom(w)
         val result = w.state.result!!
-        val expected = KnownHeightDistance.estimate(2.0, a.direction, w.state.bottom!!.direction) as KnownHeightResult.Estimate
+        val expected = KnownHeightDistance.estimate(2.0, a.direction, w.state.endpoints.bottom!!.direction) as KnownHeightResult.Estimate
         assertEquals(expected, result)
         assertEquals(2.0*sqrt(3.0), result.horizontalDistanceMeters, 1e-12)
         assertEquals(DistanceUncertainty.Unavailable, result.uncertainty)
@@ -71,29 +71,29 @@ class KnownHeightWorkflowTest {
         }
         val bottomTime = feed(0.0, topTime+31*40_000_000L)
         w.capture(session.capture(bottomTime), bottomTime)
-        assertEquals(MeasurementStage.RESULT, w.state.stage)
+        assertEquals(MeasurementStage.RESULT, w.state.endpoints.stage)
         assertEquals(2.0*sqrt(3.0), w.state.result!!.horizontalDistanceMeters, 1e-6)
     }
     @Test fun missingHeightOrCameraPreventsCapture() {
         val w = KnownHeightWorkflow()
         w.update(observation(30.0), "frame", true, base)
         w.capture(CaptureResult.Captured(observation(30.0)), base)
-        assertNull(w.state.top)
+        assertNull(w.state.endpoints.top)
         w.setHeight(2.0)
         w.capture(CaptureResult.Captured(observation(30.0)), base)
-        assertNull(w.state.top)
+        assertNull(w.state.endpoints.top)
     }
     @Test fun cameraLossClearsIncompletePairAndCanRecover() {
         val w = workflow()
         top(w)
         w.cameraReady(false)
         assertNull(w.state.result)
-        assertNull(w.state.top)
+        assertNull(w.state.endpoints.top)
         assertFalse(w.state.canCapture)
         w.cameraReady(true)
         w.update(observation(30.0), "frame", true, base)
         top(w)
-        assertNotNull(w.state.top)
+        assertNotNull(w.state.endpoints.top)
     }
     @Test fun completedPairSurvivesCameraAndSensorShutdownAndChangedFramesUntilRestart() {
         val w = workflow()
@@ -105,15 +105,15 @@ class KnownHeightWorkflowTest {
             w.update(null, null, false, base + 100_000_000_000L)
             w.update(observation(10.0).copy(referenceFrameId = "new", cameraMappingId = "new"), "new", true, base)
             assertSame(completed.result, w.state.result)
-            assertSame(completed.top, w.state.top)
-            assertSame(completed.bottom, w.state.bottom)
-            assertEquals(MeasurementStage.RESULT, w.state.stage)
+            assertSame(completed.endpoints.top, w.state.endpoints.top)
+            assertSame(completed.endpoints.bottom, w.state.endpoints.bottom)
+            assertEquals(MeasurementStage.RESULT, w.state.endpoints.stage)
             assertFalse(w.state.canCapture)
         }
         w.restart()
         assertFalse(w.state.completed)
-        assertNull(w.state.latest)
-        assertNull(w.state.frameId)
+        assertNull(w.state.endpoints.latest)
+        assertNull(w.state.endpoints.frameId)
         assertEquals(2.0, w.state.heightMeters!!, 0.0)
     }
     @Test fun pausedOrChangedReferenceInvalidatesFirstEndpoint() {
@@ -121,8 +121,8 @@ class KnownHeightWorkflowTest {
             val w = workflow()
             top(w)
             w.update(null, frame, running, base+1)
-            assertNull(w.state.top)
-            assertEquals(MeasurementStage.TOP, w.state.stage)
+            assertNull(w.state.endpoints.top)
+            assertEquals(MeasurementStage.TOP, w.state.endpoints.stage)
         }
     }
     @Test fun changedSourceOrMappingInvalidatesFirstEndpoint() {
@@ -131,14 +131,14 @@ class KnownHeightWorkflowTest {
             val w = workflow()
             top(w)
             w.update(changed, "frame", true, base+1)
-            assertNull(w.state.top)
+            assertNull(w.state.endpoints.top)
         }
     }
     @Test fun changedFrameAtButtonPressDoesNotBecomeAnAccidentalTopCapture() {
         val w = workflow()
         top(w)
         w.capture(CaptureResult.Captured(observation(0.0, base+1_000_000_000L).copy(referenceFrameId = "new")), base+1_000_000_000L)
-        assertNull(w.state.top)
+        assertNull(w.state.endpoints.top)
         assertNull(w.state.result)
     }
     @Test fun staleOrFutureOrUnstableCapturesCannotAdvance() {
@@ -149,36 +149,36 @@ class KnownHeightWorkflowTest {
         )) {
             val w = workflow()
             w.capture(CaptureResult.Captured(o), now)
-            assertNull(w.state.top)
+            assertNull(w.state.endpoints.top)
         }
     }
     @Test fun rejectionDoesNotDiscardValidTop() {
         val w = workflow()
         val a = top(w)
         w.capture(CaptureResult.Rejected(CaptureStatus.STALE), base+1_000_000_000L)
-        assertEquals(a, w.state.top)
+        assertEquals(a, w.state.endpoints.top)
         assertNull(w.state.result)
     }
     @Test fun pairTimeoutExpiresWithoutAnotherTap() {
         val w = workflow()
         top(w)
         w.update(observation(0.0, base+15_000_000_001L), "frame", true, base+15_000_000_001L)
-        assertNull(w.state.top)
-        assertEquals(MeasurementNotice.CAPTURE_EXPIRED, w.state.notice)
+        assertNull(w.state.endpoints.top)
+        assertEquals(MeasurementNotice.CAPTURE_EXPIRED, w.state.endpoints.notice)
     }
     @Test fun duplicateTapCannotRecordBothEndpoints() {
         val w = workflow()
         top(w)
         bottom(w, time = base+100_000_000L)
-        assertEquals(MeasurementStage.BOTTOM, w.state.stage)
-        assertNull(w.state.bottom)
+        assertEquals(MeasurementStage.BOTTOM, w.state.endpoints.stage)
+        assertNull(w.state.endpoints.bottom)
     }
     @Test fun reversedEndpointsCanBeCorrectedWithoutLosingTop() {
         val w = workflow()
         val a = top(w)
         bottom(w, e = 40.0)
-        assertEquals(MeasurementStage.CORRECTION, w.state.stage)
-        assertEquals(a, w.state.top)
+        assertEquals(MeasurementStage.CORRECTION, w.state.endpoints.stage)
+        assertEquals(a, w.state.endpoints.top)
         assertNull(w.state.result)
         bottom(w, time = base+2_000_000_000L)
         assertNotNull(w.state.result)
@@ -188,7 +188,7 @@ class KnownHeightWorkflowTest {
             val w = workflow()
             top(w)
             bottom(w, e)
-            assertEquals(MeasurementStage.CORRECTION, w.state.stage)
+            assertEquals(MeasurementStage.CORRECTION, w.state.endpoints.stage)
             assertNull(w.state.result)
         }
     }
@@ -197,13 +197,13 @@ class KnownHeightWorkflowTest {
         val a = top(w)
         bottom(w)
         w.recaptureBottom()
-        assertEquals(a, w.state.top)
-        assertNull(w.state.bottom)
+        assertEquals(a, w.state.endpoints.top)
+        assertNull(w.state.endpoints.bottom)
         assertNull(w.state.result)
         bottom(w, e = 5.0, time = base+2_000_000_000L)
         assertNotNull(w.state.result)
         w.restart()
-        assertNull(w.state.top)
+        assertNull(w.state.endpoints.top)
         assertEquals(2.0, w.state.heightMeters!!, 0.0)
     }
     @Test fun changingHeightStartsANewPair() {
@@ -212,8 +212,22 @@ class KnownHeightWorkflowTest {
         bottom(w)
         w.setHeight(3.5)
         assertNull(w.state.result)
-        assertNull(w.state.top)
+        assertNull(w.state.endpoints.top)
         assertEquals(3.5, w.state.heightMeters!!, 0.0)
+    }
+    @Test fun lengthEditOpenedBeforeCameraSuspensionKeepsTheLostProgressNotice() {
+        val w = workflow()
+        top(w)
+        val apply = w.beginLengthEdit()
+        w.cameraReady(false, intentionalSuspension = true)
+        val suspended = w.state
+        assertNull(suspended.endpoints.top)
+        assertEquals(MeasurementNotice.ACQUISITION_SUSPENDED, suspended.endpoints.notice)
+
+        assertTrue(apply(3.5))
+        assertEquals(3.5, w.state.heightMeters!!, 0.0)
+        assertEquals(MeasurementStage.TOP, w.state.endpoints.stage)
+        assertEquals(MeasurementNotice.ACQUISITION_SUSPENDED, w.state.endpoints.notice)
     }
     @Test fun alignmentUsesShortArcAndCorrectPhysicalTurnSign() {
         assertEquals(Alignment.ALIGNED, alignment(ray(30.0, 179.9), ray(0.0, -179.9)))
@@ -234,7 +248,7 @@ class KnownHeightWorkflowTest {
         top(w)
         bottom(w, bearing = 95.0)
         assertFalse(w.state.canCapture)
-        assertEquals(Alignment.TURN_RIGHT, w.state.alignment)
+        assertEquals(Alignment.TURN_RIGHT, w.state.endpoints.alignment)
         assertNull(w.state.result)
         bottom(w, time = base+2_000_000_000L)
         assertNotNull(w.state.result)
@@ -250,15 +264,15 @@ class KnownHeightWorkflowTest {
             w.capture(CaptureResult.Captured(current), time)
             assertEquals("Capture result at $deviation degrees", allowed, w.state.completed)
             if (!allowed) {
-                assertEquals(MeasurementStage.CORRECTION, w.state.stage)
-                assertEquals(MeasurementNotice.ALIGN_WITH_TOP, w.state.notice)
+                assertEquals(MeasurementStage.CORRECTION, w.state.endpoints.stage)
+                assertEquals(MeasurementNotice.ALIGN_WITH_TOP, w.state.endpoints.notice)
             }
         }
     }
     @Test fun nearVerticalFirstCaptureIsRejected() {
         val w = workflow()
         w.capture(CaptureResult.Captured(observation(89.0)), base)
-        assertNull(w.state.top)
+        assertNull(w.state.endpoints.top)
     }
     @Test fun aCompletedResultCannotBeOverwrittenByDuplicateCaptures() {
         val w = workflow()
@@ -275,9 +289,9 @@ class KnownHeightWorkflowTest {
             repeat(3) {
                 w.cameraReady(false, intentional)
                 w.update(null, null, false, base)
-                assertNull(w.state.notice)
-                assertEquals(MeasurementStage.TOP, w.state.stage)
-                assertNull(w.state.top)
+                assertNull(w.state.endpoints.notice)
+                assertEquals(MeasurementStage.TOP, w.state.endpoints.stage)
+                assertNull(w.state.endpoints.top)
                 w.cameraReady(true)
             }
         }
@@ -289,13 +303,13 @@ class KnownHeightWorkflowTest {
             top(w)
             w.cameraReady(false, intentional)
             val interrupted = w.state
-            assertEquals(if (intentional) MeasurementNotice.ACQUISITION_SUSPENDED else MeasurementNotice.CAMERA_INTERRUPTED, interrupted.notice)
-            assertNull(interrupted.top)
+            assertEquals(if (intentional) MeasurementNotice.ACQUISITION_SUSPENDED else MeasurementNotice.CAMERA_INTERRUPTED, interrupted.endpoints.notice)
+            assertNull(interrupted.endpoints.top)
             w.cameraReady(false, intentional)
             w.update(null, null, false, base)
-            assertEquals(interrupted.noticeId, w.state.noticeId)
+            assertEquals(interrupted.endpoints.noticeId, w.state.endpoints.noticeId)
             w.cameraReady(true)
-            assertEquals(interrupted.noticeId, w.state.noticeId)
+            assertEquals(interrupted.endpoints.noticeId, w.state.endpoints.noticeId)
         }
     }
 
@@ -303,14 +317,14 @@ class KnownHeightWorkflowTest {
         val w = workflow()
         top(w)
         bottom(w, e = 40.0)
-        val first = w.state.noticeId
+        val first = w.state.endpoints.noticeId
         w.update(observation(40.0, base + 2_000_000_000L), "frame", true, base + 2_000_000_000L)
-        assertEquals(first, w.state.noticeId)
+        assertEquals(first, w.state.endpoints.noticeId)
         bottom(w, e = 40.0, time = base + 2_000_000_000L)
-        assertTrue(w.state.noticeId > first)
-        assertEquals(MeasurementNotice.AIM_BELOW_TOP, w.state.notice)
+        assertTrue(w.state.endpoints.noticeId > first)
+        assertEquals(MeasurementNotice.AIM_BELOW_TOP, w.state.endpoints.notice)
         w.restart()
-        assertNull(w.state.notice)
+        assertNull(w.state.endpoints.notice)
     }
 
     @Test fun exactFifteenSecondBoundaryStillAcceptsValidGeometry() {
@@ -320,28 +334,28 @@ class KnownHeightWorkflowTest {
         bottom(w, time = base + 15_000_000_000L)
         assertNotNull(w.state.result)
         w.cameraReady(false)
-        assertNull(w.state.notice)
+        assertNull(w.state.endpoints.notice)
     }
 
     @Test fun changedFrameAtFirstTapDoesNotClaimLostProgress() {
         val w = workflow()
         w.capture(CaptureResult.Captured(observation(30.0).copy(referenceFrameId = "new")), base)
-        assertNull(w.state.top)
-        assertNull(w.state.notice)
+        assertNull(w.state.endpoints.top)
+        assertNull(w.state.endpoints.notice)
     }
     @Test fun leavingMethodClearsAllPhysicalInputsEvidenceAndReadiness() {
         for (completed in listOf(false, true)) {
             val w = workflow()
             top(w)
             if (completed) bottom(w)
-            val previousNoticeId = w.state.noticeId
+            val previousNoticeId = w.state.endpoints.noticeId
             w.clear()
-            assertEquals(MeasurementState(noticeId = previousNoticeId + 1), w.state)
+            assertEquals(KnownHeightState(endpoints = EndpointCaptureState(noticeId = previousNoticeId + 1)), w.state)
             assertFalse(w.state.canCapture)
             w.cameraReady(true)
             w.update(observation(30.0), "frame", true, base)
             top(w)
-            assertNull(w.state.top) // A fresh session needs height confirmation again.
+            assertNull(w.state.endpoints.top) // A fresh session needs height confirmation again.
         }
     }
 }

@@ -8,8 +8,8 @@ data class PreviewZoom(
     val available: Boolean = false,
     val settled: Boolean = false,
 ) {
-    fun editable(cameraReady: Boolean, hasTop: Boolean, completed: Boolean): Boolean =
-        available && cameraReady && !hasTop && !completed && maximum > minimum
+    fun editable(cameraReady: Boolean, locked: Boolean): Boolean =
+        available && cameraReady && !locked && maximum > minimum
 }
 
 /** Latest-request ownership plus a conservative preview drain interval after CameraX acknowledgement.

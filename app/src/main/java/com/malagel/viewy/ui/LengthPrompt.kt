@@ -1,5 +1,7 @@
 package com.malagel.viewy.ui
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,8 +20,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.malagel.viewy.R
 
+internal data class LengthPromptSpec(
+    @DrawableRes val icon: Int,
+    @StringRes val title: Int,
+    @StringRes val description: Int,
+    @StringRes val action: Int,
+)
+
 @Composable
-internal fun HeightPrompt(onEnterHeight: () -> Unit) {
+internal fun LengthPrompt(spec: LengthPromptSpec, onEnterLength: () -> Unit) {
     // Center when there is room; allow the entire group to scroll at larger text sizes.
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -27,13 +36,13 @@ internal fun HeightPrompt(onEnterHeight: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            painterResource(R.drawable.ic_height), contentDescription = null,
+            painterResource(spec.icon), contentDescription = null,
             modifier = Modifier.size(32.dp),
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            stringResource(R.string.height_prompt_title),
+            stringResource(spec.title),
             modifier = Modifier.widthIn(max = 320.dp).semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -41,7 +50,7 @@ internal fun HeightPrompt(onEnterHeight: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            stringResource(R.string.height_prompt_description),
+            stringResource(spec.description),
             modifier = Modifier.widthIn(max = 320.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -49,11 +58,11 @@ internal fun HeightPrompt(onEnterHeight: () -> Unit) {
         )
         Spacer(Modifier.height(24.dp))
         Button(
-            onClick = onEnterHeight,
+            onClick = onEnterLength,
             modifier = Modifier.heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
         ) {
-            Text(stringResource(R.string.enter_height), textAlign = TextAlign.Center)
+            Text(stringResource(spec.action), textAlign = TextAlign.Center)
         }
     }
 }

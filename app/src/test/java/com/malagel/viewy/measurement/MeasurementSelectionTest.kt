@@ -69,7 +69,8 @@ class MeasurementSelectionTest {
         assertEquals("known_object_height", method.id)
         assertEquals(MeasurementMode.entries.size, MeasurementMode.entries.map { it.id }.toSet().size)
         assertEquals(MeasurementMethod.entries.size, MeasurementMethod.entries.map { it.id }.toSet().size)
-        assertTrue(method.requiresCamera)
-        assertTrue(method.requiresOrientation)
+        val camera = createMeasurementSession(method).state.cameraUse
+        assertNotNull(camera)
+        assertTrue(camera!!.mappedOrientation)
     }
 }

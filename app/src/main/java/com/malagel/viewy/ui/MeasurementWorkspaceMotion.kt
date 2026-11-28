@@ -1,11 +1,11 @@
 package com.malagel.viewy.ui
 
 /** The camera/result layer stays mounted; only these opaque workspace covers change. */
-internal enum class WorkspaceCover { NONE, HEIGHT_PROMPT, HEIGHT_EDITOR }
+internal enum class WorkspaceCover { NONE, INPUT_PROMPT, LENGTH_EDITOR }
 
-internal fun workspaceCover(heightConfigured: Boolean, editing: Boolean): WorkspaceCover = when {
-    editing -> WorkspaceCover.HEIGHT_EDITOR
-    !heightConfigured -> WorkspaceCover.HEIGHT_PROMPT
+internal fun workspaceCover(promptRequired: Boolean, editing: Boolean): WorkspaceCover = when {
+    editing -> WorkspaceCover.LENGTH_EDITOR
+    promptRequired -> WorkspaceCover.INPUT_PROMPT
     else -> WorkspaceCover.NONE
 }
 
@@ -25,10 +25,10 @@ internal fun workspacePresentation(
     return WorkspacePresentation(
         moving = moving,
         // A reversed editor entrance can still be exiting while both states are NONE.
-        editorBlocks = moving || target == WorkspaceCover.HEIGHT_EDITOR,
-        editorInteractive = !moving && target == WorkspaceCover.HEIGHT_EDITOR,
+        editorBlocks = moving || target == WorkspaceCover.LENGTH_EDITOR,
+        editorInteractive = !moving && target == WorkspaceCover.LENGTH_EDITOR,
         opaqueCover = !moving && target != WorkspaceCover.NONE,
         holdSnapshot = target != WorkspaceCover.NONE,
-        retainCamera = moving || target != WorkspaceCover.HEIGHT_PROMPT,
+        retainCamera = moving || target != WorkspaceCover.INPUT_PROMPT,
     )
 }

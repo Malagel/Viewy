@@ -15,8 +15,6 @@ enum class MeasurementMode(val id: String) {
 enum class MeasurementMethod(
     val id: String,
     val mode: MeasurementMode,
-    val requiresCamera: Boolean,
-    val requiresOrientation: Boolean,
 ) {
-    KNOWN_OBJECT_HEIGHT("known_object_height", MeasurementMode.LONG_DISTANCE, true, true),
+    KNOWN_OBJECT_HEIGHT("known_object_height", MeasurementMode.LONG_DISTANCE),
 }

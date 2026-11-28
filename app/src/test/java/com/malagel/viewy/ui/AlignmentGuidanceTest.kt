@@ -24,8 +24,7 @@ class AlignmentGuidanceTest {
             .activate(MeasurementMethod.KNOWN_OBJECT_HEIGHT),
         resumed = true,
         visibility = MeasurementVisibility(surfaceVisible = true, windowFocused = true, permissionGranted = true),
-        measurement = MeasurementState(heightMeters = 2.0, cameraReady = true, stage = MeasurementStage.BOTTOM,
-            top = first, latest = first, frameId = first.referenceFrameId),
+        measurement = KnownHeightState(endpoints = EndpointCaptureState(cameraReady = true, stage = MeasurementStage.BOTTOM, top = first, latest = first, frameId = first.referenceFrameId), heightMeters = 2.0),
         camera = CameraPreviewState(ready = true, mapping = mapping, zoom = PreviewZoom(settled = true)),
         acquisition = AcquisitionState(running = true, activeSource = first.source, referenceFrameId = first.referenceFrameId),
     )
@@ -37,8 +36,8 @@ class AlignmentGuidanceTest {
         fun update(bearing: Double = 0.0, afterMillis: Long = 0): AlignmentCueState {
             now += afterMillis * 1_000_000L
             val angle = Math.toRadians(bearing)
-            state = state.copy(measurement = state.measurement.copy(latest = first.copy(
-                direction = ViewingDirection(cos(angle), sin(angle), 0.0), timestampNanos = now)))
+            state = state.copy(measurement = state.knownHeight.copy(endpoints = state.knownHeight.endpoints.copy(latest = first.copy(
+                direction = ViewingDirection(cos(angle), sin(angle), 0.0), timestampNanos = now))))
             return publish()
         }
         fun publish() = guidance.update(state, now)
@@ -48,7 +47,7 @@ class AlignmentGuidanceTest {
 
     @Test fun waitingForTopAndInitialAlignmentNeverShowChevrons() {
         val h = Harness()
-        h.state = ready.copy(measurement = ready.measurement.copy(top = null, stage = MeasurementStage.TOP))
+        h.state = ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(top = null, stage = MeasurementStage.TOP)))
         assertEquals(AlignmentCue.HIDDEN, h.update(5.0).cue)
         assertEquals(AlignmentCue.HIDDEN, h.update(5.0, 200).cue)
         h.state = ready
@@ -64,8 +63,8 @@ class AlignmentGuidanceTest {
         )) {
             val h = Harness()
             val angle = Math.toRadians(topDegrees)
-            h.state = ready.copy(measurement = ready.measurement.copy(top = first.copy(
-                direction = ViewingDirection(cos(angle), sin(angle), 0.5))))
+            h.state = ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(top = first.copy(
+                direction = ViewingDirection(cos(angle), sin(angle), 0.5)))))
             assertEquals(AlignmentCue.HIDDEN, h.update(currentDegrees).cue)
             assertEquals(expected, h.update(currentDegrees, 180).cue)
             assertFalse(h.state.canCapture)
@@ -120,8 +119,8 @@ class AlignmentGuidanceTest {
             val h = Harness()
             h.update(5.0)
             h.now += 180_000_000L
-            h.state = h.state.copy(measurement = h.state.measurement.copy(latest = h.state.measurement.latest!!.copy(
-                timestampNanos = h.now, quality = quality.copy(status = status))))
+            h.state = h.state.copy(measurement = h.state.knownHeight.copy(endpoints = h.state.knownHeight.endpoints.copy(latest = h.state.knownHeight.endpoints.latest!!.copy(
+                timestampNanos = h.now, quality = quality.copy(status = status)))))
             assertEquals(AlignmentCue.RIGHT, h.publish().cue)
             assertFalse(h.state.canCapture)
         }
@@ -143,7 +142,7 @@ class AlignmentGuidanceTest {
             h.right()
             assertEquals(AlignmentCue.RECOVERED, h.recover().cue)
             h.now = first.timestampNanos + 500_000_000L
-            h.state = h.state.copy(measurement = h.state.measurement.copy(latest = observation))
+            h.state = h.state.copy(measurement = h.state.knownHeight.copy(endpoints = h.state.knownHeight.endpoints.copy(latest = observation)))
             assertEquals(AlignmentCue.HIDDEN, h.publish().cue)
             assertEquals(AlignmentCue.HIDDEN, h.update(afterMillis = 200).cue)
         }
@@ -153,9 +152,9 @@ class AlignmentGuidanceTest {
         for (top in listOf(null, first.copy(timestampNanos = first.timestampNanos + 1))) {
             val h = Harness()
             h.right()
-            h.state = h.state.copy(measurement = h.state.measurement.copy(top = top))
+            h.state = h.state.copy(measurement = h.state.knownHeight.copy(endpoints = h.state.knownHeight.endpoints.copy(top = top)))
             assertEquals(AlignmentCue.HIDDEN, h.update().cue)
-            h.state = h.state.copy(measurement = h.state.measurement.copy(top = first))
+            h.state = h.state.copy(measurement = h.state.knownHeight.copy(endpoints = h.state.knownHeight.endpoints.copy(top = first)))
             assertEquals(AlignmentCue.HIDDEN, h.update(afterMillis = 200).cue)
         }
         val h = Harness()
@@ -166,13 +165,13 @@ class AlignmentGuidanceTest {
     @Test fun sessionSourceAndMappingMismatchesHideImmediately() {
         val current = first.copy(timestampNanos = first.timestampNanos + 200_000_000L)
         val variants = listOf(
-            ready.copy(measurement = ready.measurement.copy(frameId = "other")),
+            ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(frameId = "other"))),
             ready.copy(acquisition = ready.acquisition.copy(referenceFrameId = "other")),
             ready.copy(acquisition = ready.acquisition.copy(activeSource = OrientationSource.ROTATION_VECTOR)),
             ready.copy(camera = ready.camera.copy(mapping = CameraDirectionMapping.forRearCamera("other", null, null))),
-            ready.copy(measurement = ready.measurement.copy(latest = current.copy(referenceFrameId = "other"))),
-            ready.copy(measurement = ready.measurement.copy(latest = current.copy(cameraMappingId = "other"))),
-            ready.copy(measurement = ready.measurement.copy(latest = current.copy(source = OrientationSource.ROTATION_VECTOR))),
+            ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(latest = current.copy(referenceFrameId = "other")))),
+            ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(latest = current.copy(cameraMappingId = "other")))),
+            ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(latest = current.copy(source = OrientationSource.ROTATION_VECTOR)))),
         )
         for (invalid in variants) {
             val h = Harness()
@@ -188,13 +187,13 @@ class AlignmentGuidanceTest {
             ready.copy(visibility = ready.visibility.copy(covered = true)),
             ready.copy(visibility = ready.visibility.copy(surfaceVisible = false)),
             ready.copy(visibility = ready.visibility.copy(windowFocused = false)),
-            ready.copy(visibility = ready.visibility.copy(heightEditing = true)),
+            ready.copy(visibility = ready.visibility.copy(inputEditing = true)),
             ready.copy(visibility = ready.visibility.copy(permissionGranted = false)),
             ready.copy(selection = ready.selection.openModes()),
             ready.copy(diagnosticsOpen = true),
             ready.copy(camera = ready.camera.copy(ready = false)),
             ready.copy(cameraFailureVisible = true),
-            ready.copy(measurement = ready.measurement.copy(cameraReady = false)),
+            ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(cameraReady = false))),
             ready.copy(acquisition = ready.acquisition.copy(running = false)),
         )
         for (suspended in variants) {
@@ -215,9 +214,9 @@ class AlignmentGuidanceTest {
             val h = Harness()
             h.right()
             if (recover) h.recover()
-            h.state = h.state.copy(measurement = h.state.measurement.copy(stage = MeasurementStage.RESULT, result = result))
+            h.state = h.state.copy(measurement = h.state.knownHeight.copy(endpoints = h.state.knownHeight.endpoints.copy(stage = MeasurementStage.RESULT), result = result))
             assertEquals(AlignmentCue.HIDDEN, h.publish().cue)
-            h.state = ready.copy(measurement = ready.measurement.copy(top = null, stage = MeasurementStage.TOP))
+            h.state = ready.copy(measurement = ready.knownHeight.copy(endpoints = ready.knownHeight.endpoints.copy(top = null, stage = MeasurementStage.TOP)))
             assertEquals(AlignmentCue.HIDDEN, h.update().cue)
             h.state = ready
             assertEquals(AlignmentCue.HIDDEN, h.update(afterMillis = 200).cue)

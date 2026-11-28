@@ -142,7 +142,7 @@ internal fun LivePreview(
     DisposableEffect(surface, model) {
         val detector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                model.scaleZoom(detector.scaleFactor)
+                if (model.isCurrentActivation(state.methodActivationId)) model.scaleZoom(detector.scaleFactor)
                 return true
             }
         })
@@ -161,7 +161,7 @@ internal fun LivePreview(
     }
     frozen?.let { frame ->
         val opacity = remember(frame) { Animatable(frame.alpha) }
-        val action = previewFrameAction(frame.exit, workspace, state.measurement.completed, resultCovered,
+        val action = previewFrameAction(frame.exit, workspace, state.completed, resultCovered,
             state.resumed, state.visibility.surfaceVisible)
         LaunchedEffect(frame, action) {
             when (action) {
@@ -178,11 +178,11 @@ internal fun LivePreview(
         val release = PreviewRelease { animate ->
             val destination = model.state.value
             val foreground = destination.resumed && destination.visibility.surfaceVisible && destination.visibility.windowFocused
-            val frame = if (animate || (foreground && destination.measurement.completed)) surface.captureFrame() else null
+            val frame = if (animate || (foreground && destination.completed)) surface.captureFrame() else null
             val exit = when {
-                destination.selection.activeMethod == null -> PreviewFrameExit.NAVIGATION
-                destination.measurement.completed -> PreviewFrameExit.RESULT
-                workspaceCover(destination.heightConfigured, destination.heightEditor != null) != WorkspaceCover.NONE -> PreviewFrameExit.WORKSPACE
+                !model.isCurrentActivation(state.methodActivationId) -> PreviewFrameExit.NAVIGATION
+                destination.completed -> PreviewFrameExit.RESULT
+                workspaceCover(destination.inputPromptRequired, destination.lengthDraft != null) != WorkspaceCover.NONE -> PreviewFrameExit.WORKSPACE
                 else -> PreviewFrameExit.FADE
             }
             val retained = frame?.let { PreviewSnapshot(it.bitmap, it.alpha, exit) }
@@ -192,7 +192,7 @@ internal fun LivePreview(
             preview = null
         }
         val token = if (state.acquisitionEligible) {
-            model.startPreview(requestZoom = { preview?.requestZoom(it) }, release = release::release)
+            model.startPreview(state.methodActivationId, requestZoom = { preview?.requestZoom(it) }, release = release::release)
         } else null
         preview = token?.let {
             val view = surface.newPreview()

@@ -24,11 +24,11 @@ internal data class HeaderGeometry(val separateActions: Boolean, val height: Dp)
 
 /** Measure the same strings/styles as the header, including nonlinear system text scaling. */
 @Composable
-internal fun headerGeometry(width: Dp, compact: Boolean, overflow: Boolean = false): HeaderGeometry {
+internal fun headerGeometry(width: Dp, compact: Boolean, overflow: Boolean = false, subtitleRes: Int? = R.string.measurement_method_subtitle): HeaderGeometry {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val wordmark = stringResource(R.string.app_name)
-    val subtitle = stringResource(R.string.measurement_method_subtitle)
+    val subtitle = subtitleRes?.let { stringResource(it) }
     val style = wordmarkStyle(compact)
     val subtitleStyle = MaterialTheme.typography.bodySmall
     return remember(width, compact, overflow, density, measurer, wordmark, subtitle, style, subtitleStyle) {
@@ -39,7 +39,7 @@ internal fun headerGeometry(width: Dp, compact: Boolean, overflow: Boolean = fal
             val separate = headerNeedsActionRow(available, logo.size.width, actions)
             val textWidth = if (separate) available else (available - actions).coerceAtLeast(1)
             val logoHeight = measurer.measure(wordmark, style, constraints = Constraints(maxWidth = textWidth)).size.height
-            val subtitleHeight = if (compact) 0 else 4.dp.roundToPx() +
+            val subtitleHeight = if (compact || subtitle == null) 0 else 4.dp.roundToPx() +
                 measurer.measure(subtitle, subtitleStyle, constraints = Constraints(maxWidth = textWidth)).size.height
             val textHeight = logoHeight + subtitleHeight
             val contentHeight = if (separate) textHeight + 52.dp.roundToPx() else maxOf(textHeight, 52.dp.roundToPx())
@@ -50,22 +50,23 @@ internal fun headerGeometry(width: Dp, compact: Boolean, overflow: Boolean = fal
 
 /** Shared Home/measurement decision, independent of sensor snapshots and workflow state. */
 @Composable
-internal fun rememberMainLayout(width: Dp, height: Dp): MainLayout {
+internal fun rememberMainLayout(
+    width: Dp, height: Dp, instructionLabels: List<Int> = endpointInstructionLabels,
+    subtitle: Int? = R.string.measurement_method_subtitle,
+): MainLayout {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val top = stringResource(R.string.measurement_stage_top)
-    val bottom = stringResource(R.string.measurement_stage_bottom)
+    val labels = instructionLabels.map { stringResource(it) }
     val standardStage = MaterialTheme.typography.titleLarge
     val compactStage = MaterialTheme.typography.titleMedium
     val boundedWidth = width.coerceAtMost(600.dp)
-    val standardHeader = headerGeometry((boundedWidth - 40.dp).coerceAtLeast(1.dp), false)
-    val compactHeader = headerGeometry((boundedWidth - 24.dp).coerceAtLeast(1.dp), true)
-    return remember(width, height, density, measurer, top, bottom, standardStage, compactStage, standardHeader, compactHeader) {
+    val standardHeader = headerGeometry((boundedWidth - 40.dp).coerceAtLeast(1.dp), false, subtitleRes = subtitle)
+    val compactHeader = headerGeometry((boundedWidth - 24.dp).coerceAtLeast(1.dp), true, subtitleRes = subtitle)
+    return remember(width, height, density, measurer, labels, standardStage, compactStage, standardHeader, compactHeader) {
         with(density) {
             fun stageHeight(style: TextStyle, margin: Dp): Dp {
                 val constraints = Constraints(maxWidth = (boundedWidth - margin).roundToPx().coerceAtLeast(1))
-                return maxOf(measurer.measure(top, style, constraints = constraints).size.height,
-                    measurer.measure(bottom, style, constraints = constraints).size.height).toDp()
+                return (labels.maxOfOrNull { measurer.measure(it, style, constraints = constraints).size.height } ?: 0).toDp()
             }
             // Outer padding, header/preview/caption gaps, and the existing shutter sizes.
             val standardChrome = 8.dp + 32.dp + 24.dp + 88.dp + standardHeader.height + stageHeight(standardStage, 40.dp)

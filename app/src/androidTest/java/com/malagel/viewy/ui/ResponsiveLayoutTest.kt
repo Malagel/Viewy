@@ -18,8 +18,9 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.malagel.viewy.R
 import com.malagel.viewy.domain.MeasurementMethod
-import com.malagel.viewy.measurement.HeightDraft
-import com.malagel.viewy.measurement.HeightUnit
+import com.malagel.viewy.measurement.LengthDraft
+import com.malagel.viewy.measurement.LengthEditor
+import com.malagel.viewy.measurement.LengthUnit
 import com.malagel.viewy.onboarding.OnboardingPage
 import com.malagel.viewy.onboarding.OnboardingState
 import com.malagel.viewy.settings.AppPreferences
@@ -63,7 +64,7 @@ class ResponsiveLayoutTest(private val width: Int, private val height: Int, priv
     }
 
     @Test fun keypadKeepsUsableTargetsAndDraftAcrossResizing() {
-        var draft by mutableStateOf(HeightDraft.open(null, HeightUnit.METERS))
+        var draft by mutableStateOf(LengthDraft.open(null, LengthUnit.METERS))
         var resized by mutableStateOf(false)
         var enter = ""
         var cancel = ""
@@ -78,7 +79,7 @@ class ResponsiveLayoutTest(private val width: Int, private val height: Int, priv
                 cancel = stringResource(R.string.cancel)
                 centimeters = stringResource(R.string.height_unit_centimeters)
                 pixelsPerDp = LocalDensity.current.density
-                EmbeddedHeightEditor(draft, true, false, { draft = draft.key(it) },
+                EmbeddedLengthEditor(draft, knownHeightEditorLabels, true, false, { draft = draft.key(it) },
                     { draft = draft.backspace() }, { draft = draft.switchUnit() },
                     { cancelled = true }, { confirmed = draft.meters })
             }
@@ -105,7 +106,7 @@ class ResponsiveLayoutTest(private val width: Int, private val height: Int, priv
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(160.dp, 360.dp))) {
                 density = LocalDensity.current.density
                 enter = stringResource(R.string.height_enter)
-                EmbeddedHeightEditor(HeightDraft.open(1.0, HeightUnit.METERS), true, false,
+                EmbeddedLengthEditor(LengthDraft.open(1.0, LengthUnit.METERS), knownHeightEditorLabels, true, false,
                     {}, {}, {}, {}, { entered = true })
             }
         }
@@ -115,6 +116,42 @@ class ResponsiveLayoutTest(private val width: Int, private val height: Int, priv
         assertTrue(key.fetchSemanticsNode().boundsInRoot.width / density >= 48f)
         compose.onNodeWithText(enter).performScrollTo().assertIsEnabled().performClick()
         compose.runOnIdle { assertTrue(entered) }
+    }
+
+    @Test fun lengthPromptAndKeypadUseSuppliedLocalizedCopy() {
+        val prompt = LengthPromptSpec(R.drawable.ic_height, R.string.long_distance,
+            R.string.long_distance_description, R.string.onboarding_continue)
+        val labels = LengthEditorLabels(R.string.result_horizontal_distance, R.string.diag_length, R.string.diag_unavailable)
+        val editor = LengthEditor().apply { open(1.0, LengthUnit.METERS) }
+        var draft by mutableStateOf<LengthDraft?>(null)
+        var promptTitle = ""
+        var promptAction = ""
+        var editorTitle = ""
+        var valueDescription = ""
+        var enter = ""
+        var rejected = ""
+        content {
+            promptTitle = stringResource(prompt.title)
+            promptAction = stringResource(prompt.action)
+            editorTitle = stringResource(labels.title)
+            valueDescription = stringResource(labels.valueDescription, "1", "m")
+            enter = stringResource(R.string.height_enter)
+            rejected = stringResource(labels.applyRejected)
+            val current = draft
+            if (current == null) {
+                LengthPrompt(prompt) { draft = editor.draft }
+            } else {
+                EmbeddedLengthEditor(current, labels, interactive = true, handleBack = false,
+                    onKey = {}, onBackspace = {}, onSwitchUnit = {}, onCancel = { draft = null },
+                    onConfirm = { editor.confirm { false }; draft = editor.draft })
+            }
+        }
+        compose.onNodeWithText(promptTitle).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(promptAction).performScrollTo().performClick()
+        compose.onNodeWithText(editorTitle).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription(valueDescription).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(enter).performScrollTo().performClick()
+        compose.onNodeWithText(rejected).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun permissionAndFooterActionsRemainReachable() {
@@ -198,7 +235,7 @@ class ResponsiveLayoutTest(private val width: Int, private val height: Int, priv
     @Test fun longResultsKeepReadableTextAndScrollableUnitsInSmallContainers() {
         var unit by mutableStateOf("km")
         val number = if (language == "es") "123.456.789.012.345,67" else "123,456,789,012,345.67"
-        content { Box(Modifier.width(200.dp).height(160.dp)) { ResultDistance(number, number, unit) } }
+        content { Box(Modifier.width(200.dp).height(160.dp)) { ResultValue(number, number, unit) } }
         for (label in listOf("m", "ft", "km", "mi")) {
             compose.runOnIdle { unit = label }
             val layouts = mutableListOf<TextLayoutResult>()
