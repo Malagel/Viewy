@@ -225,8 +225,8 @@ future validated features; they have no selectable methods.
   control edits height during acquisition or recovery. Its label uses grouped plain
   decimals, omits zero padding, keeps one decimal for whole values and retains the
   six-significant-digit display cap; stored height remains
-  unchanged. Zoom and height share a row with a 16 dp gap. The height action is
-  limited to the remaining width; where its full label cannot fit, it shows the
+  unchanged. The height action stays at the top edge of the preview; where its
+  full label cannot fit, it shows the
   height cue, a single-line value with ellipsis when needed, and the unit. Its
   accessible edit description retains the complete display value. All three height actions open the same embedded keypad in the rounded
   camera/result container, retaining its ordinary size and placement. The initial
@@ -295,8 +295,8 @@ future validated features; they have no selectable methods.
   only exhausted retries or conditions requiring user action show camera recovery
   controls. Permission recovery remains available. Unexpected sustained preview
   loss is recoverable; brief stream transitions do not trigger rebinding.
-- Known Object Height offers minimalist **+** and **−** controls inside the
-  rounded preview and pinch-to-zoom. Both use the same CameraX zoom ratio across
+- Known Object Height offers vertical **+** and **−** controls at the lower right
+  of the rounded preview for thumb access, as well as pinch-to-zoom. Both use the same CameraX zoom ratio across
   a range starting at 1× (or the camera's higher supported minimum) and ending
   at the CameraX-reported maximum, including above 20× when supported. Neither
   buttons nor pinch can select a ratio below 1×. Buttons

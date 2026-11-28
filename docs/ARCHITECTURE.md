@@ -728,9 +728,10 @@ for the live camera and zoom controls. The preview-edge height editor shares tha
 target during acquisition, with an uncovered, focused recovery exception
 that keeps height editable without a live camera after permission is granted.
 Missing camera permission always hides that editor. On completion it is removed;
-height editing belongs to the result panel’s object-height action. A shared
-preview-control row reserves zoom’s measured width and a 16 dp gap before giving
-the height action its remaining width. A full label falls back to a height cue,
+height editing belongs to the result panel’s object-height action. The height
+control stays at the top edge. The bottom preview row reserves the measured width
+of the vertical zoom control at the right and gives guidance the remaining width.
+A full height label falls back to a height cue,
 ellipsized single-line number and separate unit when constrained; accessibility
 retains the complete formatted height/edit description. This does not change
 height storage or editable input. Common viewfinder interaction

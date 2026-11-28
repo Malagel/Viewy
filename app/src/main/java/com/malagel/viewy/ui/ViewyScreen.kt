@@ -245,52 +245,60 @@ fun ViewyScreen(
                                             LaunchedEffect(measurement.result?.let(::ResultIdentity)) {
                                                 if (coveredResult !== measurement.result) coveredResult = null
                                             }
-                                            val hintText = hint?.let { stringResource(it) }
-                                            val hintStyle = MaterialTheme.typography.bodyMedium
-                                            val hintHeight = remember(hintText, hintStyle, maxWidth, density) {
-                                                hintText?.let {
-                                                    textMeasurer.measure(it, hintStyle, constraints = Constraints(maxWidth = with(density) { (maxWidth - 52.dp).roundToPx().coerceAtLeast(1) })).size.height
-                                                } ?: 0
-                                            }
                                             val recoveryNeeded = state.recoveryVisible
-                                            val useStatusDialog = (compact && recoveryNeeded) || hintHeight > with(density) { (maxHeight / 2 - 54.dp).toPx() }
+                                            val recoveryInDialog = compact && recoveryNeeded
                                             if (displayedCameraHeight != null) {
                                                 LivePreview(model, state, MaterialTheme.colorScheme.surfaceContainer, workspaceMotion,
                                                     resultCovered = measurement.result != null && coveredResult === measurement.result)
                                                 if (!measurement.completed) {
-                                                    CameraPreviewControls(state.camera.zoom,
-                                                        state.camera.zoom.editable(state.camera.ready, measurement.top != null, measurement.completed),
-                                                        state.previewVisible, state.previewHeightEditVisible,
-                                                        displayedCameraHeight, unit, compact, model::requestZoom, openHeight,
-                                                        Modifier.align(Alignment.TopCenter))
+                                                    PreviewHeightControl(state.previewHeightEditVisible, displayedCameraHeight,
+                                                        unit, compact, openHeight, Modifier.align(Alignment.TopEnd).padding(8.dp))
                                                     PreviewControlFade(state.previewVisible && state.acquisition.running, Modifier.align(Alignment.Center)) {
                                                         Reticle(Modifier.size(40.dp))
                                                     }
                                                     AlignmentChevrons(state.alignmentCue)
                                                 }
                                             }
-                                            if (heightConfigured) {
-                                                // Long recovery text has a scrollable dialog in constrained windows.
-                                                if (measurement.completed) {
-                                                    // The result overlay owns all completed-measurement content.
-                                                } else if (useStatusDialog) {
-                                                    FilledTonalIconButton(onClick = { statusSnapshot = state; showStatus = true }, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                                        .semantics { contentDescription = previewStatusLabel }) {
-                                                        Text(if (recoveryNeeded || hint != null) "!" else "i")
+                                            if (!measurement.completed && (heightConfigured || displayedCameraHeight != null)) {
+                                                val maxHintHeight = with(density) { (maxHeight / 2 - 54.dp).toPx() }
+                                                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                                                    BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.BottomCenter) {
+                                                        if (heightConfigured) {
+                                                            val hintText = hint?.let { stringResource(it) }
+                                                            val hintStyle = MaterialTheme.typography.bodyMedium
+                                                            val hintHeight = remember(hintText, hintStyle, maxWidth, density) {
+                                                                hintText?.let {
+                                                                    textMeasurer.measure(it, hintStyle, constraints = Constraints(maxWidth = with(density) { (maxWidth - 52.dp).roundToPx().coerceAtLeast(1) })).size.height
+                                                                } ?: 0
+                                                            }
+                                                            // Keep long guidance and compact recovery readable without covering zoom.
+                                                            if (recoveryInDialog || hintHeight > maxHintHeight) {
+                                                                FilledTonalIconButton(onClick = { statusSnapshot = state; showStatus = true }, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                                                    .semantics { contentDescription = previewStatusLabel }) {
+                                                                    Text("!")
+                                                                }
+                                                            } else if (!recoveryNeeded) {
+                                                                PreviewGuidance(hint, Modifier)
+                                                            }
+                                                        }
                                                     }
-                                                } else if (recoveryNeeded && permission && state.visibility.permissionGranted) {
+                                                    if (displayedCameraHeight != null) {
+                                                        CameraZoomControls(state.camera.zoom,
+                                                            state.camera.zoom.editable(state.camera.ready, measurement.top != null, measurement.completed),
+                                                            state.previewVisible, model::requestZoom, Modifier.padding(8.dp))
+                                                    }
+                                                }
+                                                if (heightConfigured && recoveryNeeded && !recoveryInDialog && permission && state.visibility.permissionGranted) {
                                                     Surface(Modifier.fillMaxWidth().align(Alignment.BottomCenter), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)) {
                                                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                             RecoveryControls(state, permissionRecovery, requestPermission, model::retryCamera, model::restartOrientation)
                                                         }
                                                     }
-                                                } else if (!recoveryNeeded) {
-                                                    PreviewGuidance(hint, Modifier.align(Alignment.BottomCenter))
                                                 }
                                             }
                                             // Keep permission content composed through exit; it must not
                                             // disappear as soon as the live grant changes to true.
-                                            PreviewControlFade(heightConfigured && !measurement.completed && !useStatusDialog &&
+                                            PreviewControlFade(heightConfigured && !measurement.completed && !recoveryInDialog &&
                                                 !permission && recoveryNeeded, Modifier.align(Alignment.BottomCenter)) {
                                                 Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)) {
                                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -525,12 +533,10 @@ private fun PreviewControlFade(visible: Boolean, modifier: Modifier, content: @C
     }
 }
 
-/** A shared row gives the height editor only the space left after zoom and a fixed gap. */
 @Composable
-private fun CameraPreviewControls(
-    zoom: PreviewZoom, zoomEditable: Boolean, previewVisible: Boolean, heightEditVisible: Boolean,
-    heightMeters: Double, unit: HeightUnit, compact: Boolean,
-    onZoom: (Float) -> Unit, onEditHeight: () -> Unit, modifier: Modifier = Modifier,
+private fun CameraZoomControls(
+    zoom: PreviewZoom, zoomEditable: Boolean, previewVisible: Boolean,
+    onZoom: (Float) -> Unit, modifier: Modifier,
 ) {
     // Retain only rendered zoom data, so unrelated sensor snapshots cannot update these controls.
     var retainedZoom by remember { mutableStateOf(zoom) }
@@ -541,23 +547,25 @@ private fun CameraPreviewControls(
             retainedZoomEditable = zoomEditable
         }
     }
+    PreviewControlFade(previewVisible, modifier) {
+        // Keep the outgoing ratio and enabled appearance until its fade completes.
+        ZoomControls(if (previewVisible) zoom else retainedZoom,
+            if (previewVisible) zoomEditable else retainedZoomEditable, onZoom)
+    }
+}
+
+@Composable
+private fun PreviewHeightControl(
+    visible: Boolean, heightMeters: Double, unit: HeightUnit, compact: Boolean,
+    onEditHeight: () -> Unit, modifier: Modifier,
+) {
     val number = heightLabelText(unit.fromMeters(heightMeters), LocalLocale.current.platformLocale)
     val description = stringResource(R.string.height_edit, number, unit.label)
-    Row(modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        PreviewControlFade(previewVisible, Modifier) {
-            // Keep the outgoing ratio and enabled appearance until its fade completes.
-            ZoomControls(if (previewVisible) zoom else retainedZoom,
-                if (previewVisible) zoomEditable else retainedZoomEditable, onZoom)
-        }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.TopEnd) {
-            PreviewControlFade(heightEditVisible, Modifier) {
-                if (compact) {
-                    LabeledIconButton(R.string.object_height, "↕", onEditHeight, description = description)
-                } else {
-                    CameraHeightButton(number, unit.label, description, onEditHeight)
-                }
-            }
+    PreviewControlFade(visible, modifier) {
+        if (compact) {
+            LabeledIconButton(R.string.object_height, "↕", onEditHeight, description = description)
+        } else {
+            CameraHeightButton(number, unit.label, description, onEditHeight)
         }
     }
 }
