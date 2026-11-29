@@ -7,6 +7,7 @@ import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,20 +19,24 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.Layout
+
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLocale
+
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+
 import androidx.compose.ui.unit.dp
 import com.malagel.viewy.R
 import com.malagel.viewy.camera.PreviewZoom
 import com.malagel.viewy.measurement.Alignment as EndpointAlignment
 import com.malagel.viewy.measurement.EndpointCaptureState
+
 
 internal val endpointInstructionLabels = listOf(R.string.measurement_stage_top, R.string.measurement_stage_bottom)
 
@@ -61,17 +66,14 @@ internal fun BoxWithConstraintsScope.EndpointViewfinder(
     val onZoom: (Float) -> Unit = remember(model, activation) {
         { if (model.isCurrentActivation(activation)) model.requestZoom(it) }
     }
-    val hint = state.guidance
-    val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val previewStatusLabel = stringResource(R.string.preview_status)
+
     val recoveryNeeded = state.recoveryVisible
     val recoveryInDialog = compact && recoveryNeeded
     if (retainCamera) {
         LivePreview(model, state, MaterialTheme.colorScheme.surfaceContainer, workspaceMotion,
             resultCovered = host.resultCovered)
         if (!completed) {
-            inputControl(Modifier.align(Alignment.TopEnd).padding(8.dp))
+
             PreviewControlFade(state.previewVisible && state.acquisition.running, Modifier.align(Alignment.Center)) {
                 Reticle(Modifier.size(40.dp))
             }
@@ -79,34 +81,16 @@ internal fun BoxWithConstraintsScope.EndpointViewfinder(
         }
     }
     if (!completed && (configured || retainCamera)) {
-        val maxHintHeight = with(density) { (maxHeight / 2 - 54.dp).toPx() }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.BottomCenter) {
-                if (configured) {
-                    val hintText = hint?.let { stringResource(it) }
-                    val hintStyle = MaterialTheme.typography.bodyMedium
-                    val hintHeight = remember(hintText, hintStyle, maxWidth, density) {
-                        hintText?.let {
-                            textMeasurer.measure(it, hintStyle, constraints = Constraints(maxWidth = with(density) { (maxWidth - 52.dp).roundToPx().coerceAtLeast(1) })).size.height
-                        } ?: 0
-                    }
-                    // Keep long guidance and compact recovery readable without covering zoom.
-                    if (recoveryInDialog || hintHeight > maxHintHeight) {
-                        FilledTonalIconButton(onClick = { host.onStatus() }, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .semantics { contentDescription = previewStatusLabel }) {
-                            Text("!")
-                        }
-                    } else if (!recoveryNeeded) {
-                        PreviewGuidance(hint, Modifier)
-                    }
-                }
-            }
-            if (retainCamera) {
-                CameraZoomControls(state.camera.zoom,
-                    state.camera.zoom.editable(state.camera.ready, zoomLocked),
-                    state.previewVisible, onZoom, Modifier.padding(8.dp))
-            }
-        }
+        val zoom = state.camera.zoom
+        val zoomEditable = zoom.editable(state.camera.ready, zoomLocked)
+        val zoomVisible = state.previewVisible
+        PreviewControls(
+            message = state.guidance.takeIf { configured && !recoveryNeeded },
+            showRecoveryStatus = configured && recoveryInDialog,
+            onStatus = host.onStatus,
+            inputControl = { if (retainCamera) inputControl(Modifier) },
+            zoomControl = { if (retainCamera) CameraZoomControl(zoom, zoomEditable, zoomVisible, onZoom, Modifier) },
+        )
         if (configured && recoveryNeeded && !recoveryInDialog && permission && state.visibility.permissionGranted) {
             Surface(Modifier.fillMaxWidth().align(Alignment.BottomCenter), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -160,22 +144,75 @@ private fun CameraPermissionControls(requesting: Boolean, onPermission: () -> Un
     }
 }
 
+private val guidanceMargin = 12.dp
+private val guidanceTextInset = 14.dp
+
+/** Stack zoom below the editor without taking space from the full-width bottom guidance. */
+@Composable
+internal fun PreviewControls(
+    @StringRes message: Int?, showRecoveryStatus: Boolean, onStatus: () -> Unit,
+    inputControl: @Composable () -> Unit, zoomControl: @Composable () -> Unit,
+) {
+    val text = message?.let { stringResource(it) }
+    val textStyle = MaterialTheme.typography.bodyMedium
+    val textMeasurer = rememberTextMeasurer()
+    val statusLabel = stringResource(R.string.preview_status)
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val textWidth = constraints.maxWidth - with(density) {
+            2 * (guidanceMargin.roundToPx() + guidanceTextInset.roundToPx())
+        }
+        val maxHintHeight = with(density) { (maxHeight / 2 - 54.dp).toPx() }
+        val showStatus = showRecoveryStatus || (text != null && (textWidth <= 0 ||
+            textMeasurer.measure(text, textStyle, constraints = Constraints(maxWidth = textWidth)).size.height > maxHintHeight))
+        val notice: @Composable () -> Unit = {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                if (showStatus) {
+                    FilledTonalIconButton(onClick = onStatus,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics { contentDescription = statusLabel }) {
+                        Text("!")
+                    }
+                } else {
+                    PreviewGuidance(message)
+                }
+            }
+        }
+        val topControls: @Composable () -> Unit = {
+            Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                inputControl()
+                zoomControl()
+            }
+        }
+        Layout(contents = listOf(notice, topControls)) { (notices, controls), constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val guidance = notices.single().measure(loose)
+            val top = controls.single().measure(loose.copy(maxHeight = loose.maxHeight - guidance.height))
+            layout(guidance.width, constraints.maxHeight) {
+                top.placeRelative(guidance.width - top.width, 0)
+                guidance.place(0, constraints.maxHeight - guidance.height)
+            }
+        }
+    }
+}
+
 /** Fade only presentation; guidance events, expiry and capture gates remain unchanged. */
 @Composable
-private fun PreviewGuidance(@StringRes message: Int?, modifier: Modifier) {
+private fun PreviewGuidance(@StringRes message: Int?) {
     var retainedMessage by remember { mutableStateOf(message) }
     SideEffect { if (message != null) retainedMessage = message }
     AnimatedVisibility(
-        visible = message != null, modifier = modifier,
+        visible = message != null,
         enter = fadeIn(tween(150)), exit = fadeOut(tween(150)),
     ) {
         (message ?: retainedMessage)?.let { displayed ->
             Surface(
-                Modifier.padding(12.dp).then(if (message == null) Modifier.clearAndSetSemantics {} else Modifier),
+                Modifier.padding(guidanceMargin).then(if (message == null) Modifier.clearAndSetSemantics {} else Modifier),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
                 shape = RoundedCornerShape(16.dp),
             ) {
-                Text(stringResource(displayed), Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                Text(stringResource(displayed), Modifier.padding(horizontal = guidanceTextInset, vertical = 10.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -205,7 +242,7 @@ private fun PreviewControlFade(visible: Boolean, modifier: Modifier, content: @C
 }
 
 @Composable
-private fun CameraZoomControls(
+internal fun CameraZoomControl(
     zoom: PreviewZoom, zoomEditable: Boolean, previewVisible: Boolean,
     onZoom: (Float) -> Unit, modifier: Modifier,
 ) {
@@ -220,8 +257,12 @@ private fun CameraZoomControls(
     }
     PreviewControlFade(previewVisible, modifier) {
         // Keep the outgoing ratio and enabled appearance until its fade completes.
-        ZoomControls(if (previewVisible) zoom else retainedZoom,
-            if (previewVisible) zoomEditable else retainedZoomEditable, onZoom)
+        ViewfinderZoomControl(
+            zoom = if (previewVisible) zoom else retainedZoom,
+            enabled = previewVisible && zoomEditable,
+            appearsEnabled = if (previewVisible) zoomEditable else retainedZoomEditable,
+            onZoom = onZoom,
+        )
     }
 }
 
@@ -267,33 +308,6 @@ private fun CameraLengthButton(number: String, unit: String, symbol: String, des
     }
 }
 
-/** One snapshot drives gestures, button bounds and the persistent ratio label. */
-@Composable
-private fun ZoomControls(zoom: PreviewZoom, editable: Boolean, onZoom: (Float) -> Unit, modifier: Modifier = Modifier) {
-    val zoomIn = stringResource(R.string.zoom_in)
-    val zoomOut = stringResource(R.string.zoom_out)
-    val ratioLabel = String.format(LocalLocale.current.platformLocale, "%.1f×", zoom.ratio)
-    val description = stringResource(R.string.zoom_ratio, ratioLabel)
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)) {
-            Column {
-                IconButton(onClick = { onZoom(zoom.ratio + 0.5f) }, enabled = editable && zoom.ratio < zoom.maximum,
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = zoomIn; stateDescription = description }) {
-                    Text("+", style = MaterialTheme.typography.titleLarge)
-                }
-                IconButton(onClick = { onZoom(zoom.ratio - 0.5f) }, enabled = editable && zoom.ratio > zoom.minimum,
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = zoomOut; stateDescription = description }) {
-                    Text("−", style = MaterialTheme.typography.titleLarge)
-                }
-            }
-        }
-        Surface(Modifier.padding(top = 4.dp), shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)) {
-            Text(ratioLabel, Modifier.padding(horizontal = 8.dp, vertical = 4.dp).semantics { contentDescription = description },
-                style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
 
 @Composable
 private fun Reticle(modifier: Modifier = Modifier) {

@@ -585,12 +585,12 @@ change. With Known Object Height configured:
 1. On fresh activation and after each camera rebind/reopen, verify the label starts
    at 1.0× and compare the view with an explicitly selected 1.0×. Check returning
    after both minimum and high zoom. A higher supported minimum must be used and
-   displayed when necessary. Verify minus is disabled at 1× and repeated zoom-out
-   pinches cannot select 0.6× or any sub-1× ratio. The upper limit must match the
-   configuration's CameraX maximum, including above 20× where supported; check both
-   limits, rapid alternating button taps and continuous pinch. Confirm buttons,
-   bounds and persistent ratio label stay synchronized. Confirm the label remains
-   visible after waiting and the nearly opaque controls remain readable. Check TalkBack labels,
+   displayed when necessary. Verify holding the control down and repeated zoom-out
+   pinches cannot select a sub-1× ratio. The upper limit must match the CameraX
+   maximum, including above 20× where supported. Compare small and large drags in
+   both directions. Verify release or cancellation stops zoom immediately and
+   returns the nub to center without a jump, press effect or overshoot. Pinch should
+   update the label without moving the idle nub. Check TalkBack adjustment,
    current-ratio descriptions and touch targets in English and Spanish.
 2. Keep the phone fixed and center a distant landmark under the reticle. Sweep
    zoom slowly and rapidly, checking preview-center drift, responsiveness and any
@@ -605,8 +605,8 @@ change. With Known Object Height configured:
    actual lens choice and switch timing remain device-controlled. Missing/unknown
    active IDs must block acquisition; actual sensor failures must still offer Retry.
 4. Verify capture stays disabled throughout zoom application/settling; capture top
-   and confirm buttons and pinch cannot change zoom. Complete bottom capture and
-   confirm zoom controls disappear. Restart, pair expiry and invalidation must
+   and confirm the zoom control and pinch cannot change zoom. Complete bottom
+   capture and confirm the control disappears. Restart, pair expiry and invalidation must
    permit zoom again; the displayed result and alignment behavior must be unchanged.
    An automatic reported lens change after top must discard the incomplete pair,
    even when the requested zoom stays fixed.
@@ -615,7 +615,7 @@ change. With Known Object Height configured:
    safe reset at rebinding, bounded recovery and rejection of obsolete zoom work.
    Check repeated overlay cycles for preview freezes and resource leaks.
 6. Open/close Settings, modes, help and height editing, and lose/restore window
-   focus. Check that zoom buttons/ratio and the height editor start fading with the
+   focus. Check that the zoom control/ratio and the height editor start fading with the
    preview, all taking 225 ms in either direction. The outgoing ratio must not
    jump to 1× before fading out. Reverse transitions rapidly and try tapping or
    focusing outgoing/entering controls: they must not act until fully visible.
@@ -624,6 +624,9 @@ change. With Known Object Height configured:
    recovery. JVM visibility-policy tests cover shared startup/suspension gates and
    these idle editing exceptions; actual animation timing and touch/accessibility
    rendering remain manual checks.
+7. Check that zoom sits directly below the height editor on the right. Trigger
+   guidance (for example, hold a near-vertical aim) and confirm it stays centered
+   at the bottom and falls back to the status dialog when it cannot fit.
 
 ## Recorded verification and its scope
 

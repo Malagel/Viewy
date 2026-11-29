@@ -295,14 +295,15 @@ future validated features; they have no selectable methods.
   only exhausted retries or conditions requiring user action show camera recovery
   controls. Permission recovery remains available. Unexpected sustained preview
   loss is recoverable; brief stream transitions do not trigger rebinding.
-- Known Object Height offers vertical **+** and **−** controls at the lower right
-  of the rounded preview for thumb access, as well as pinch-to-zoom. Both use the same CameraX zoom ratio across
-  a range starting at 1× (or the camera's higher supported minimum) and ending
-  at the CameraX-reported maximum, including above 20× when supported. Neither
-  buttons nor pinch can select a ratio below 1×. Buttons
-  have 48 dp touch targets, localized accessibility descriptions and current-ratio
-  semantics; the current ratio label remains visible with the controls. Button
-  and ratio backgrounds are nearly opaque for readability. Zoom is
+- Known Object Height offers a vertical zoom control below the height editor on
+  the right side of the rounded preview, as well as pinch-to-zoom. Drag the nub up to zoom in or
+  down to zoom out; holding it farther from center changes zoom faster. On release,
+  zoom stops and the nub returns to center without resetting the ratio. Both
+  inputs use the same CameraX range, from 1× (or the camera's higher supported
+  minimum) to the CameraX-reported maximum, including above 20× when supported.
+  The control reserves a 56 dp-wide touch target and announces the current ratio
+  for accessibility. The visible ratio label and control have nearly opaque
+  backgrounds for readability. Zoom is
   available before top capture, locked while that capture remains valid and hidden
   after completion. Restart or capture invalidation unlocks it. Recreated camera
   sessions explicitly request and display 1.0×, independently of the supported
@@ -360,8 +361,9 @@ future validated features; they have no selectable methods.
   clear obsolete messages. A new interruption with a recorded top explains the
   cleared capture on return; genuine camera loss uses the camera interruption
   notice. Suspension before any capture is silent, and completed results show no
-  guidance. One static preview-edge surface leaves the reticle and controls fixed;
-  constrained layouts retain the existing status dialog. Capture semantics explain
+  guidance. The popup uses the full width at the bottom of the preview and stays
+  centered below the zoom control, without moving the reticle. If it cannot fit, the existing
+  status dialog keeps the message readable. Capture semantics explain
   a blocked horizontal alignment without left/right preview messages.
 - Before height entry, the aiming-caption area stays blank but reserves space
   for both top and bottom instructions at the current text size and width. This

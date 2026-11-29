@@ -14,7 +14,7 @@ internal fun mainLayoutPolicy(
         MainLayout.COMPACT else MainLayout.CONSTRAINED
 }
 
-// Fits the 96 dp zoom control, ratio label and a separate bottom status target.
+// Leaves room for the zoom slider, ratio label and a separate bottom status target.
 internal const val minimumViewfinderDp = 240f
 internal const val minimumHeightNumberSp = 24
 

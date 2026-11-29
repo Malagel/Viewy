@@ -24,7 +24,7 @@ internal class PreviewZoomSession {
     fun reset(minimum: Float, maximum: Float): Long? {
         close()
         if (!minimum.isFinite() || !maximum.isFinite() || minimum <= 0f || maximum < minimum) return null
-        // Both input methods and button bounds use this effective range. A logical
+        // Pinch and the slider use this effective range. A logical
         // camera's sub-1× range may require a different physical output.
         val userMinimum = maxOf(1f, minimum)
         if (userMinimum > maximum) return null

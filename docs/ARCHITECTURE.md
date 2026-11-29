@@ -620,8 +620,8 @@ state, outside the geometry layer. Each binding uses an effective minimum of
 `max(1×, CameraX minimum)` and the full CameraX `ZoomState` maximum, with no upper
 product cap. It explicitly requests 1.0× (or a higher supported minimum) through
 `CameraControl.setZoomRatio` at initialization and reopening. The same effective
-range drives button bounds, pinch/button request clamping, the request and the
-label; sub-1× zoom is never selectable. A range entirely below 1× fails closed.
+range drives pinch and rate-control request clamping and the ratio label;
+sub-1× zoom is never selectable. A range entirely below 1× fails closed.
 There is no Compose image scaling. Zoom changes do
 not rebind the logical camera. Reported physical-lens changes update its direction
 mapping and require fresh orientation before capture.
@@ -633,11 +633,14 @@ lens lock. The active-ID check detects reported changes after top capture, which
 invalidate the incomplete pair even though user zoom is locked. Compatibility
 fallbacks for devices without active-camera metadata are not implemented.
 
-The preview's native scale detector and localized Compose buttons route through
+The preview's native scale detector and the vertical rate control route through
 `MeasurementResources`, which rejects changes after top capture, on completion or
 without eligible, ready acquisition. Resource ownership clears the request callback
 before release; adapter generations reject futures and settling callbacks from
-superseded requests, rebinding and closure.
+superseded requests, rebinding and closure. The rate control submits proportional
+changes only while dragged away from center, with a small neutral zone and a
+faster rate at the ends. The nub's return animation cannot change zoom; the label
+and accessibility value follow the shared requested ratio.
 
 CameraX zoom LiveData reports targets before application; capture instead waits
 for the latest request future ([repeating-request acknowledgement](https://developer.android.com/reference/androidx/camera/core/CameraControl#setZoomRatio(float))), then a 350 ms
@@ -651,8 +654,8 @@ blocked; obsolete failures are ignored. Requests have a four-second deadline
 than restoring a potentially incompatible target. An OPEN loss revokes pending
 zoom work; reopening an otherwise still-bound camera also resets and acknowledges
 zoom before capture can resume. Fixed 1× cameras remain usable
-with disabled zoom controls; invalid capability ranges fail closed. The localized
-ratio label stays visible with the controls, using nearly opaque surfaces.
+with a disabled zoom control; invalid capability ranges fail closed. The localized
+ratio label stays visible with the control, using nearly opaque surfaces.
 
 Capture requires a presented OPEN/STREAMING preview, a verified active ID on
 multi-camera devices, settled zoom and current orientation readiness. Permission
@@ -741,8 +744,10 @@ target during acquisition, with an uncovered, focused recovery exception
 that keeps height editable without a live camera after permission is granted.
 Missing camera permission always hides that editor. On completion it is removed;
 height editing belongs to the result panel’s object-height action. The height
-control stays at the top edge. The bottom preview row reserves the measured width
-of the vertical zoom control at the right and gives guidance the remaining width.
+control stays at the top edge, with zoom and its ratio label directly below it
+on the right. Full-width guidance stays centered on the bottom edge. It reserves
+its measured height before the upper controls are laid out; guidance that does
+not fit the viewfinder's height uses the status dialog.
 A full height label falls back to a height cue,
 ellipsized single-line number and separate unit when constrained; accessibility
 retains the complete formatted height/edit description. This does not change
@@ -750,7 +755,7 @@ height storage or editable input. Common viewfinder interaction
 gates hide both controls for overlays, height editing, focus loss and inactivity.
 The controls and preview reveal share a 225 ms duration. Local opaque covers own
 image exit; independent visible suspensions fade the snapshot over the same duration. Outgoing zoom retains its last visible ratio and
-button appearance until exit completes, even when camera snapshots reset.
+control appearance until exit completes, even when camera snapshots reset.
 Transitioning controls exclude touch, focus and accessibility immediately and
 become interactive after entry settles. Interrupted fades reverse in place;
 system animation scaling applies. Fade state never delays hardware release or
