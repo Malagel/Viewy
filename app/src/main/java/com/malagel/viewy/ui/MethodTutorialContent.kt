@@ -8,6 +8,7 @@ import com.malagel.viewy.ui.TutorialBlock.Paragraph
 
 internal sealed interface TutorialBlock {
     data object KnownHeightIllustration : TutorialBlock
+    data object KnownDistanceIllustration : TutorialBlock
     data class BulletList(val items: List<Int>) : TutorialBlock
     data class Paragraph(@param:StringRes val text: Int) : TutorialBlock
 }
@@ -46,6 +47,30 @@ internal val methodTutorials = mapOf(
                         R.string.tutorial_known_height_tip_2,
                         R.string.tutorial_known_height_tip_3,
                         R.string.tutorial_known_height_tip_4,
+                    )),
+                )),
+            ),
+        ),
+    ),
+    MeasurementMethod.KNOWN_DISTANCE to MethodTutorialContent(
+        title = R.string.known_distance_method,
+        pages = mapOf(
+            TutorialPage.INSTRUCTIONS to listOf(
+                TutorialSection(null, listOf(Paragraph(R.string.tutorial_known_distance_intro))),
+                TutorialSection(null, listOf(TutorialBlock.KnownDistanceIllustration)),
+                TutorialSection(R.string.tutorial_steps, listOf(
+                    R.string.tutorial_known_distance_step_1, R.string.tutorial_known_height_step_2,
+                    R.string.tutorial_known_height_step_3,
+                ).map(::Paragraph)),
+            ),
+            TutorialPage.IMPORTANT to listOf(
+                TutorialSection(R.string.tutorial_known_height_tips, listOf(
+                    TutorialBlock.BulletList(listOf(
+                        R.string.tutorial_known_height_tip_1,
+                        R.string.tutorial_known_height_tip_2,
+                        R.string.tutorial_known_height_tip_3,
+                        R.string.tutorial_known_distance_tip_horizontal,
+                        R.string.tutorial_known_distance_tip_vertical,
                     )),
                 )),
             ),

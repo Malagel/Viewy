@@ -18,12 +18,28 @@ class MeasurementSelectionTest {
 
     @Test fun unavailableModesAreVisibleCatalogEntriesWithNoActivationPath() {
         val initial = MeasurementSelection()
-        for (placeholder in listOf(MeasurementMode.SHORT_DISTANCE, MeasurementMode.HEIGHT, MeasurementMode.CALIBRATION)) {
+        for (placeholder in listOf(MeasurementMode.SHORT_DISTANCE, MeasurementMode.CALIBRATION)) {
             assertFalse(placeholder.available)
             assertTrue(placeholder.methods.isEmpty())
             assertEquals(initial, initial.browse(placeholder))
         }
         assertEquals(listOf(method), mode.methods)
+    }
+
+    @Test fun knownDistanceIsAvailableOnlyFromHeightAndBackReturnsThere() {
+        val home = MeasurementSelection()
+        val distance = MeasurementMethod.KNOWN_DISTANCE
+        val heightMethods = home.browse(MeasurementMode.HEIGHT)
+        assertEquals("known_distance", distance.id)
+        assertTrue(MeasurementMode.HEIGHT.available)
+        assertEquals(listOf(distance), MeasurementMode.HEIGHT.methods)
+        assertEquals(SelectionDestination.Methods(MeasurementMode.HEIGHT), heightMethods.destination)
+        assertEquals(heightMethods, heightMethods.activate(method))
+        assertEquals(home.browse(mode), home.browse(mode).activate(distance))
+        val active = heightMethods.activate(distance)
+        assertEquals(distance, active.activeMethod)
+        assertEquals(heightMethods, active.back())
+        assertEquals(home, active.openModes())
     }
 
     @Test fun backRetracesMethodsWhileHomeReturnsDirectlyToModes() {

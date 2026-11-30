@@ -8,6 +8,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -17,10 +18,15 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.malagel.viewy.R
+import com.malagel.viewy.domain.KnownDistanceHeight
+import com.malagel.viewy.domain.KnownDistanceResult
 import com.malagel.viewy.domain.MeasurementMethod
+import com.malagel.viewy.domain.ViewingDirection
+import com.malagel.viewy.measurement.KnownDistanceState
 import com.malagel.viewy.measurement.LengthDraft
 import com.malagel.viewy.measurement.LengthEditor
 import com.malagel.viewy.measurement.LengthUnit
+import com.malagel.viewy.measurement.MeasurementCompletion
 import com.malagel.viewy.onboarding.OnboardingPage
 import com.malagel.viewy.onboarding.OnboardingState
 import com.malagel.viewy.settings.AppPreferences
@@ -152,6 +158,36 @@ class ResponsiveLayoutTest(private val width: Int, private val height: Int, priv
         compose.onNodeWithContentDescription(valueDescription).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(enter).performScrollTo().performClick()
         compose.onNodeWithText(rejected).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun knownDistanceShowsLocalizedHeightAndAccessibleDistanceEditing() {
+        val estimate = KnownDistanceHeight.estimate(25.0, ViewingDirection(1.0, 0.0, 0.5),
+            ViewingDirection(1.0, 0.0, 0.0)) as KnownDistanceResult.Estimate
+        val measurement = KnownDistanceState(horizontalDistanceMeters = 25.0, result = estimate,
+            completion = MeasurementCompletion())
+        var title = ""
+        var heightDescription = ""
+        var distanceDescription = ""
+        var separation = ""
+        var disclaimer = ""
+        var editClicks = 0
+        content {
+            title = stringResource(R.string.result_estimated_height)
+            heightDescription = stringResource(R.string.height_result, if (language == "es") "12,50 m" else "12.50 m")
+            distanceDescription = stringResource(R.string.horizontal_distance_edit, "25", "m")
+            separation = stringResource(R.string.result_elevation_difference, if (language == "es") "26,57" else "26.57")
+            disclaimer = stringResource(R.string.result_disclaimer)
+            val result = verticalLengthResult(measurement, knownDistanceLabels, LengthUnit.METERS) { editClicks++ }
+            MeasurementResultOverlay(result, remember { ResultEntryMemory(null) }, interactive = true,
+                settleReveal = true, onSurfaceCovered = {})
+        }
+        compose.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription(heightDescription).performScrollTo().assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNodeWithContentDescription(distanceDescription).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText(separation).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(disclaimer).performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, editClicks) }
     }
 
     @Test fun permissionAndFooterActionsRemainReachable() {

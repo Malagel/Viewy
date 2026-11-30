@@ -2,6 +2,7 @@ package com.malagel.viewy.ui
 
 import com.malagel.viewy.R
 import com.malagel.viewy.domain.DistanceUncertainty
+import com.malagel.viewy.measurement.KnownDistanceState
 import com.malagel.viewy.measurement.KnownHeightState
 import com.malagel.viewy.orientation.elevationRadians
 
@@ -14,11 +15,17 @@ internal fun methodDiagnostics(state: MeasurementUiState, f: DiagnosticFormattin
                 R.string.diag_yes else R.string.diag_no)),
             knownHeightDiagnostics(state, method, f),
         )
+        is KnownDistanceState -> MethodDiagnostics(
+            DiagnosticRow(R.string.diag_valid_distance, f.text(if (method.horizontalDistanceMeters?.let { it.isFinite() && it > 0 } == true)
+                R.string.diag_yes else R.string.diag_no)),
+            knownDistanceDiagnostics(state, method, f),
+        )
         else -> null
     }
 
 internal fun inactiveReason(state: MeasurementUiState): Int = when (state.measurement) {
     is KnownHeightState -> R.string.diag_inactive_height
+    is KnownDistanceState -> R.string.diag_inactive_distance
     else -> R.string.diag_inactive
 }
 

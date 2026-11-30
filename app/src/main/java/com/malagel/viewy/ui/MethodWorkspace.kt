@@ -36,7 +36,10 @@ internal fun methodWorkspace(
     unit: LengthUnit, motion: WorkspacePresentation, onEditLength: () -> Unit,
 ): MethodWorkspace? = when (measurement) {
     is KnownHeightState -> key(state.methodActivationId) {
-        knownHeightWorkspace(measurement, state, model, unit, motion, onEditLength)
+        verticalLengthWorkspace(measurement, knownHeightLabels, state, model, unit, motion, onEditLength)
+    }
+    is KnownDistanceState -> key(state.methodActivationId) {
+        verticalLengthWorkspace(measurement, knownDistanceLabels, state, model, unit, motion, onEditLength)
     }
     else -> null
 }

@@ -39,6 +39,7 @@ internal interface MappedOrientationMeasurementSession : CameraMeasurementSessio
 
 internal fun createMeasurementSession(method: MeasurementMethod): MeasurementSession = when (method) {
     MeasurementMethod.KNOWN_OBJECT_HEIGHT -> KnownHeightWorkflow()
+    MeasurementMethod.KNOWN_DISTANCE -> KnownDistanceWorkflow()
 }
 
 /** Owns the active method and its one temporary length edit. Retained UI only sees snapshots. */

@@ -24,8 +24,9 @@ internal class DiagnosticFormatting(private val unit: LengthUnit, private val lo
     }
     fun degrees(radians: Double?) = number(radians?.let(Math::toDegrees), R.string.diag_degrees)
     fun length(meters: Double?) = number(meters?.let(unit::fromMeters), R.string.diag_length, unit.label)
-    // dD/d(theta in degrees) = dD/d(theta in radians) * pi/180.
+    // A length derivative per degree is the derivative per radian multiplied by pi/180.
     fun sensitivity(metersPerRadian: Double?) = number(metersPerRadian?.times(Math.PI / 180.0)?.let(unit::fromMeters), R.string.diag_sensitivity, unit.label)
+    fun lengthRatio(ratio: Double?) = number(ratio, R.string.diag_length_ratio, unit.label)
     fun milliseconds(nanos: Long?) = number(nanos?.takeIf { it >= 0 }?.div(1e6), R.string.diag_milliseconds)
     fun seconds(nanos: Long?) = number(nanos?.takeIf { it >= 0 }?.div(1e9), R.string.diag_seconds)
 }

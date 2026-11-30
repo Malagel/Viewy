@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="tutorial_known_distance_intro">Find the approximate height of an object whose horizontal distance you know.</string>
+    <string name="tutorial_known_distance_step_1">1. First, enter the horizontal distance from the camera to the object.</string>
+    <string name="tutorial_known_distance_tip_horizontal">Use the horizontal distance to the object, not the diagonal distance to its top or bottom.</string>
+    <string name="tutorial_known_distance_tip_vertical">Choose a top point directly above the bottom point.</string>
+    <string name="tutorial_known_distance_animation_description">The illustration first shows the known horizontal distance to the vertical line through the two points. Keep the camera in one position, aim at the top and capture, then tilt the phone downward and capture the bottom. Viewy uses the distance and both viewing directions to estimate the vertical height between the two points. A check mark indicates completion.</string>
+</resources>

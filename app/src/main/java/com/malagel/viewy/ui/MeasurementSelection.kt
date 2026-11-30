@@ -41,6 +41,18 @@ private fun MeasurementMode.description(): Int = when (this) {
     MeasurementMode.CALIBRATION -> R.string.calibration_description
 }
 
+@StringRes
+internal fun MeasurementMethod.titleResource(): Int = when (this) {
+    MeasurementMethod.KNOWN_OBJECT_HEIGHT -> R.string.known_height_method
+    MeasurementMethod.KNOWN_DISTANCE -> R.string.known_distance_method
+}
+
+@StringRes
+private fun MeasurementMethod.description(): Int = when (this) {
+    MeasurementMethod.KNOWN_OBJECT_HEIGHT -> R.string.known_height_description
+    MeasurementMethod.KNOWN_DISTANCE -> R.string.known_distance_description
+}
+
 @Composable
 internal fun SelectionLists(
     destination: SelectionDestination,
@@ -75,13 +87,8 @@ internal fun SelectionLists(
                             style = MaterialTheme.typography.headlineSmall)
                     }
                     level.mode.methods.forEach { method ->
-                        when (method) {
-                            MeasurementMethod.KNOWN_OBJECT_HEIGHT -> SelectionEntry(
-                                title = stringResource(R.string.known_height_method),
-                                description = stringResource(R.string.known_height_description),
-                                enabled = interactive, onClick = { onSelect(method) },
-                            )
-                        }
+                        SelectionEntry(title = stringResource(method.titleResource()), description = stringResource(method.description()),
+                            enabled = interactive, onClick = { onSelect(method) })
                     }
                 } else {
                     Text(stringResource(R.string.select_mode), Modifier.padding(8.dp).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)

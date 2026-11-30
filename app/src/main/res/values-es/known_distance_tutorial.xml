@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tutorial_known_distance_intro">Obtén la altura aproximada de un objeto cuya distancia horizontal conoces.</string>
+    <string name="tutorial_known_distance_step_1">1. Primero, introduce la distancia horizontal desde la cámara hasta el objeto.</string>
+    <string name="tutorial_known_distance_tip_horizontal">Usa la distancia horizontal hasta el objeto, no la distancia diagonal hasta su parte superior o inferior.</string>
+    <string name="tutorial_known_distance_tip_vertical">Elige un punto superior y otro inferior, uno justo encima del otro.</string>
+    <string name="tutorial_known_distance_animation_description">La ilustración muestra primero la distancia horizontal conocida hasta la línea vertical que pasa por los dos puntos. Mantén la cámara en una posición fija, apunta a la parte superior y captura. Luego inclina el teléfono hacia abajo y captura la parte inferior. Viewy usa la distancia y ambas direcciones de captura para estimar la altura vertical entre los dos puntos. Una marca de verificación indica que la medición ha terminado.</string>
+</resources>

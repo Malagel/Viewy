@@ -16,7 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.malagel.viewy.R
-import com.malagel.viewy.domain.MeasurementMethod
+
 import com.malagel.viewy.measurement.LengthUnit
 
 /** Host-window overlay, like Settings: the measurement and its preview keep their bounds/owner. */
@@ -42,9 +42,7 @@ internal fun DiagnosticsScreen(
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 state.selection.activeMethod?.let { method ->
-                    Text(stringResource(when (method) {
-                        MeasurementMethod.KNOWN_OBJECT_HEIGHT -> R.string.known_height_method
-                    }), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(method.titleResource()), style = MaterialTheme.typography.titleMedium)
                 }
                 presentation.sections.forEach { section ->
                     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {

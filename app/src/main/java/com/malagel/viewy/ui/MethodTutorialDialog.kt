@@ -324,6 +324,11 @@ internal fun TutorialPageContent(
                             animate = animateIllustration,
                             modifier = Modifier.padding(horizontal = 12.dp).widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
                         )
+                        TutorialBlock.KnownDistanceIllustration -> KnownDistanceTutorialAnimation(
+                            contentDescription = stringResource(R.string.tutorial_known_distance_animation_description),
+                            animate = animateIllustration,
+                            modifier = Modifier.padding(horizontal = 12.dp).widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+                        )
                         is TutorialBlock.Paragraph -> Text(stringResource(block.text), Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyLarge)
                         is TutorialBlock.BulletList -> Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             block.items.forEach { item ->

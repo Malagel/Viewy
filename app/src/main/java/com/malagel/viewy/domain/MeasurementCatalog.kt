@@ -17,4 +17,5 @@ enum class MeasurementMethod(
     val mode: MeasurementMode,
 ) {
     KNOWN_OBJECT_HEIGHT("known_object_height", MeasurementMode.LONG_DISTANCE),
+    KNOWN_DISTANCE("known_distance", MeasurementMode.HEIGHT),
 }
