@@ -9,14 +9,11 @@ run relevant Android checks in one bounded invocation:
 ./gradlew --no-daemon --max-workers=1 --no-watch-fs :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
-The API 31 minimum configuration passes JVM tests, debug assembly and lint with
-JDK 17 and the API 37 SDK using the command above. The merged debug manifest
-retains optional camera features and the existing permissions. Lint has no errors;
-warnings cover dependency/tool updates, the API 33 locale-config attribute,
-portrait orientation, backup guidance, typography and KTX suggestions.
-Android 12 and recent-Android camera rendering, sensor operation, accessibility
-timeouts and language/reset behavior still require developer-controlled manual
-validation; no device or emulator was used.
+The JVM suite, debug assembly and lint cover both measurement methods with
+JDK 17 and the API 37 SDK. The merged manifest retains optional camera features
+and the existing permissions. These checks do not exercise Android 12 or
+recent-Android camera rendering, sensor operation, accessibility timeouts or
+language/reset behavior; those require developer-controlled manual validation.
 
 For deployment-script changes, use checks that mock ADB and Gradle:
 
@@ -41,10 +38,10 @@ host-only checks do not invoke ADB. The deployment suite mocks ADB/Gradle and
 runs its discovery, environment, ordering and failure checks for both entry points,
 including signing mismatch rejection without uninstalling or clearing data.
 
-The combined build/check command above passes with JDK 17, including both APK
-assemblies, JVM tests and release lint. Lint has no errors; warnings cover tool/
-dependency updates, platform guidance, typography and KTX suggestions. Inspection
-of the locally signed artifacts confirms separate IDs and labels, the common
+Earlier verification used the combined build/check command above with JDK 17,
+including both APK assemblies, JVM tests and release lint. Lint reported no errors;
+warnings covered tool/dependency updates, platform guidance, typography and KTX
+suggestions. Inspection of the locally signed artifacts confirmed separate IDs and labels, the common
 launcher activity, release debugging disabled, and valid development signatures.
 R8 includes `proguard-android-optimize.txt`, obfuscates application classes and
 reports removed code and unreachable resources without additional app keep rules.
@@ -54,7 +51,7 @@ been exercised with a production key; none was supplied or created.
 Release runtime validation remains manual: deploy both apps with the README
 commands, confirm both launcher entries coexist and retain independent onboarding,
 permissions, units and language across updates. In the optimized release, exercise
-onboarding, tutorial/navigation/animations, language persistence, height entry,
+onboarding, tutorial/navigation/animations, language persistence, length entry,
 camera preview and zoom, sensor capture, result correction and diagnostics, including
 background/resume. Build-time dependency resolution and R8 success cannot establish
 runtime camera/sensor correctness or usability. Changing a release certificate
@@ -62,8 +59,10 @@ must not trigger automatic uninstall or data deletion.
 
 Known Object Height article JVM checks lock the complete English/Spanish wording
 and block order, all original LaTeX expressions, vector resource availability,
-boxed results and localized descriptions. To verify equation regeneration, use a
-temporary venv with `matplotlib==3.10.8`, then run:
+boxed results and localized descriptions. Known Distance has JVM checks for its
+estimator, shared capture gates, atomic correction, method isolation and localized
+help content. To check equation regeneration for both manifests, use a temporary
+venv with `matplotlib==3.10.8`, then run:
 
 ```sh
 python scripts/generate_documentation_equations.py --check --preview /tmp/equations.png
@@ -72,10 +71,8 @@ python scripts/generate_documentation_equations.py --check --preview /tmp/equati
 The generator preview checks typesetting independently of Android. Compile the
 Compose component tests with `:app:compileDebugAndroidTestKotlin`; they do not
 activate camera/sensor adapters and are not executed by compilation alone.
-The article JVM checks, debug assembly, Compose test compilation and debug lint
-pass. Generated vectors match regeneration and their desktop outline previews
-have been visually inspected in light/dark colors; lint reports no equation-path
-warnings. Android rendering, gestures and accessibility remain unverified on-device.
+This also compiles the localized Known Distance result accessibility check.
+Android rendering, gestures and accessibility remain manual checks.
 
 For Markdown-only changes, check links/references and run `git diff --check`;
 Android builds are unnecessary. Follow [AGENTS.md](../AGENTS.md) for resource and
@@ -360,6 +357,8 @@ TalkBack should announce one complete image description without frame updates.
 
 ## Embedded height editor
 
+Use these height-entry procedures as the baseline for the shared keypad; see the
+[Known Distance checks](#known-distance-manual-checks) for distance-specific steps.
 The embedded editor passed the JVM suite, debug assembly and Android lint with
 the bounded invocation above using JDK 17 and API 37. No device or emulator was used.
 
@@ -488,9 +487,10 @@ keypad and completed result to distinguish live-preview teardown from button fee
 
 ## Measurement result presentation
 
-The result presentation passed the JVM suite, debug assembly and lint with the
-bounded Gradle invocation above using JDK 17 and API 37. Lint reported no errors;
-remaining warnings concern existing platform and dependency declarations. No
+The recorded results and distance-specific checks in this section refer to Known
+Object Height. Its result presentation passed the JVM suite, debug assembly and
+lint with the bounded Gradle invocation above using JDK 17 and API 37. Lint
+reported no errors; remaining warnings concern existing platform and dependency declarations. No
 device, emulator or instrumentation validation was performed by the agent.
 The developer reports that the result flow works as intended after manual testing;
 device/OS and specific coverage were not recorded. The distance thresholds, control
@@ -682,10 +682,9 @@ in-place locale updates across supported OS versions, unrelated Activity recreat
 per-app system integration,
 modal rendering and
 permission revocation require the manual checks below. Fresh-storage defaults in
-JVM tests are not evidence that Android completed a clear request. Only one method
-is implemented, so switching between
-different real workflows cannot yet be exercised; JVM ownership tests cover
-revocation of both pending and ready previews.
+JVM tests are not evidence that Android completed a clear request. JVM ownership
+tests cover revocation of both pending and ready previews; method-to-method
+isolation on Android remains a [manual check](#known-distance-manual-checks).
 
 The developer confirmed that the cold **automatic device language → Español** change
 completes without a black frame on Android 16. This visual check on the reported
@@ -697,8 +696,9 @@ device does not establish the broader locale/lifecycle matrix below.
   14.1 s with Game Rotation Vector and 0.028° over 14.8 s with Rotation Vector.
   These are preliminary repeatability observations, not absolute angular
   accuracy, optical calibration or uncertainty bounds.
-- One preliminary Galaxy S22 trial used an object approximately 1.2 m tall at a
-  reference distance of approximately 3.05 m; the displayed estimate was 3.1 m.
+- One preliminary Galaxy S22 Known Object Height trial used an object approximately
+  1.2 m tall at a reference distance of approximately 3.05 m; the displayed estimate
+  was 3.1 m.
   This single developer-reported trial is not an independently controlled study
   or a calibrated accuracy guarantee. Repeated measurements, setup details and
   reference uncertainties have not been established.
@@ -722,10 +722,13 @@ the diagnostics screen alone cannot establish optical calibration.
 
 Record device/OS and app build, active sensor name/source, logical/physical camera
 IDs, pose/reference or fallback, fixture/handheld setup, lighting/focus and preview
-behavior. For each run record target height and horizontal reference distance with
-their uncertainties, displayed estimate and diagnostic values, endpoint elevations,
-separation, bearing error, captured RMS/max variation, duration, and all rejections.
-Keep records externally; the app has no history/export feature.
+behavior. For each run record the method, entered value, reference height and
+horizontal distance with their uncertainties, displayed estimate and diagnostic
+values, endpoint elevations, separation, bearing error, captured RMS/max variation,
+duration and all rejections. Keep records externally; the app has no history/export
+feature. The table uses Known Object Height for named height-entry and distance-result
+steps; apply the shared checks to both methods and use the
+[Known Distance checks](#known-distance-manual-checks) for its distinct steps.
 
 | Area | Procedure and expected behavior to check |
 | --- | --- |
@@ -755,9 +758,50 @@ Keep records externally; the app has no history/export feature.
 | Developer Options and full reset | On a disposable test installation, set Imperial, Spanish, diagnostics enabled and tutorial completion; grant camera access and create app-private test files/cache if a harness is available. Open Erase all app data, cancel/outside-dismiss/Back and confirm all data, language and permissions remain. Only an explicit Erase all data confirmation may request deletion; duplicate taps must be blocked. Confirm Android closes the process without relaunching or a success claim and leaves the app installed. Manually reopen: Home, Metric, diagnostics off, device language, tutorials eligible and camera permission requested only after valid height. Verify app-private files/cache are gone and permissions revoked in system settings. Repeat on pre-33 AppCompat storage and 33+ system-managed locales with a device language different from the override. Platform rejection/error behavior is covered by injected JVM fakes; do not invoke the real deletion API in automated tests. |
 | Layout and accessibility | Check the consistent dark palette under both system themes, large font/display sizes, TalkBack labels, small/split windows, platform-overridden orientations, proportionally fitted static keypad and navigation insets. On the normal screen, capture/navigation and the stage area must stay visible without scrolling the screen; constrained result content can scroll inside its container. Workflow errors should remain readable near the preview edge without moving controls or covering the reticle; moving/settling/alignment changes must remain silent. Verify persistent recovery actions and status dialogs in compact layouts. Exceptional windows/text scaling offer **Open viewfinder** with scrollable details and fixed controls. Check centered stage instructions and the in-container ≈ horizontal result in both units, a blank reserved caption area before height entry and unchanged preview bounds as top/bottom instructions appear or switch (also with large text), closer symmetric Restart/Home placement, the solid shutter disc, enlarged initial height action, the rounded borderless height editor and the raised control row. Check the larger circular gear retains its size and position, uses a subtly richer purple than other tonal buttons, looks enabled and opens Settings. Whole heights should display one decimal, fractional heights should retain meaningful digits up to the existing precision cap, and opening height editing should cap converted text at four decimals while preserving the exact stored physical value. Check the bold rounded Viewy header and reduced preview at normal/large text sizes. No separate result-retry action should appear. Diagnostics must not push Capture offscreen. |
 
+## Known Distance manual checks
+
+On an authorized device, use a fixed camera position and a plumb target with
+independently measured vertical separation and horizontal camera-to-target distance.
+Use the horizontal distance, not a diagonal tape or rangefinder reading to either
+endpoint. The shared hardware checks above apply; focus on these differences and
+regressions:
+
+1. From Home, open **Height → Known Distance**. Confirm first-use help is independent
+   of **Long Distance → Known Object Height**: dismissing one must not suppress the
+   other. Reopen with **?** and check the distance-to-height illustration and the
+   **How does it work?** article in English and Spanish. Check the static illustration
+   with motion disabled, the boxed height equation and reused diagrams, localized
+   TalkBack descriptions, and Back to the same Important scroll position.
+2. At **Enter distance**, confirm there is no prefill, permission prompt or
+   acquisition before valid input. Open the keypad, try empty/zero and cancel, then
+   enter the measured distance using m/cm or decimal ft/in. Confirm and capture top
+   then bottom without moving the camera. When practical, try a target that spans
+   camera level and targets entirely above and below it. In separate attempts, check that zoom is
+   locked after top, misaligned or insufficiently separated endpoints are blocked
+   or rejected, and opening Help after top clears the pending capture but keeps
+   the distance.
+3. Verify **Estimated Height** is approximate and stays in m or ft, with editable
+   horizontal distance, elevation difference and a disclaimer. Compare with the
+   independent height as a sanity check, not an accuracy threshold. Toggle global
+   units and check display conversion without recapture. Edit the saved distance
+   (e.g., 4 m to 5 m): with the same observations the height should scale by 1.25,
+   allowing for display rounding, with unchanged separation and no camera restart
+   or count-up. Cancel another edit and confirm the corrected result survives.
+4. With diagnostics enabled, hold **?** on the completed result. Confirm retained
+   endpoint evidence, positive top and negative bottom sensitivities in m/° or ft/°,
+   and height change per same unit of distance (m/m or ft/ft). That ratio should
+   agree with estimated height divided by entered distance, allowing for display
+   rounding. Uncertainty must remain unquantified. On result Back or **Restart**,
+   verify distance is retained and a fresh top is required.
+5. From the unfinished camera, Back should clear the distance and return to
+   **Enter distance**; the next Back should return to Height's method list. Repeat
+   method exits while editing and after completion; reentry must be fresh. Complete
+   a **Known Object Height** measurement, return Home, and open **Known Distance**:
+   its keypad must be empty, not prefilled with the previous distance result.
+
 ## Measurement guidance checks
 
-Physical rendering and handheld usefulness remain unverified. With valid height,
+Physical rendering and handheld usefulness remain unverified. With valid input,
 check both English and Spanish, normal/compact layouts, large text, TalkBack and
 reduced/disabled motion:
 
@@ -858,7 +902,7 @@ camera/device axis, principal-point offset, per-tap latency or causes of drift-l
 discrepancies. Independent fixtures, timing instrumentation or calibration are
 needed to isolate them. Repeated runs can quantify observed error/spread for a
 particular setup, not universal error bounds. Low short-window variation and the
-pair time limit do not bound drift or distance error. Current nominal results
+pair time limit do not bound drift or measurement error. Current nominal results
 therefore retain unquantified uncertainty; see the
 [technical contracts](ARCHITECTURE.md).
 

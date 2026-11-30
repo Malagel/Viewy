@@ -9,10 +9,12 @@ communicate their assumptions and uncertainty honestly; short-term steadiness
 must not be presented as calibrated accuracy. Operation must remain local,
 without analytics or ads.
 
-Modes describe **what** the user measures; methods describe **how**. The
-implemented mode is **Long Distance** and its method is **Known Object Height**.
-Short Distance, Height and Calibration remain visible, disabled placeholders for
-future validated features; they have no selectable methods.
+Modes describe **what** the user measures; methods describe **how**.
+**Long Distance → Known Object Height** estimates horizontal distance from an
+entered height. **Height → Known Distance** estimates vertical height from a
+manually entered horizontal distance from the camera to the endpoints' vertical
+line, not a slant range. Inputs and results are not transferred between methods. **Short Distance**
+and **Calibration** remain visible, disabled placeholders with no selectable methods.
 
 ## Implemented behavior
 
@@ -54,14 +56,14 @@ future validated features; they have no selectable methods.
   normal colors; only unavailable modes use dimmed text.
   Legacy saved method IDs are ignored. Activity recreation retains in-memory
   navigation; process death starts at Home again.
-- Long Distance slides the card contents left to reveal Known Object Height and
-  its description. The methods header says **Select a method** beside the back
+- Selecting Long Distance or Height slides the card contents left to reveal its
+  method and description. The methods header says **Select a method** beside the back
   button, without repeating the mode name. Card Back and Android Back reverse the
   220 ms slide to modes.
   Back on Home follows normal Android exit behavior.
-- Selecting Known Object Height fades and subtly moves the entire measurement
+- Selecting either method fades and subtly moves the entire measurement
   destination in from the right over 270 ms. The outgoing method list stays in
-  place while fading out. Before a height is saved, Android Back returns to that mode's
+  place while fading out. Before an input is saved, Android Back returns to that mode's
   method list, with measurement sliding right and the list sliding in from the
   left over a 270 ms fade/slide transition shared by all methods. Home returns
   directly to the initial mode list with the existing 280 ms fade and vertical motion.
@@ -69,11 +71,11 @@ future validated features; they have no selectable methods.
   follows system animation scaling and does not replay on sensor or preference
   updates; recreated destinations appear settled.
 - Returning Home immediately releases camera and orientation ownership and clears
-  the entire method session: height, keypad draft, captures, results, notices and
-  camera/sensor diagnostics. Reentering the method starts at **Enter height**
+  the entire method session: input, keypad draft, captures, results, notices and
+  camera/sensor diagnostics. Reentering starts at **Enter height** or **Enter distance**
   without acquisition. Leaving measurement for the method list also ends the session.
   Global settings, permissions and completed tutorials are unaffected. Temporary
-  Settings and Help surfaces preserve saved height, draft and completed results;
+  Settings and Help surfaces preserve the saved input, draft and completed results;
   unfinished captures still clear on acquisition interruption.
 - Each implemented method has a contextual **?** control immediately left of the
   settings gear. It is absent while no method is active. It opens one
@@ -90,12 +92,12 @@ future validated features; they have no selectable methods.
   while content respects system insets and cutouts.
   Documentation slides from the right and fades over 260 ms, reversing on Back;
   covered/moving controls cannot receive input or accessibility focus. Motion follows
-  system animation scaling. The localized, independently scrollable article explains
-  the horizontal-distance derivation and sensor-based elevation calculation,
-  retaining the full English
-  original and a faithful Spanish translation. It includes thirteen offline,
-  typeset vector equations, a responsive three-case geometric illustration and an
-  r–z component triangle showing the elevation angle.
+  system animation scaling. Each localized, independently scrollable article
+  explains its method's derivation and sensor-based elevation calculation in
+  English and Spanish. Both use offline vector equations, a responsive three-case
+  geometric illustration and an r–z component triangle. Known Object Height
+  retains its original distance derivation and thirteen equations; Known Distance
+  explains horizontal range and derives vertical height from it.
   Headings, emphasized terms, variable lists and spoken mathematical/illustration
   descriptions support accessible reading.
   Horizontal swipes track the finger between Instructions and Important, then settle
@@ -115,7 +117,7 @@ future validated features; they have no selectable methods.
   Instructions and dismisses from Instructions; outside taps and **X** close the
   tutorial. Every reopening starts with Instructions. Page or documentation navigation
   alone never records tutorial completion.
-  Help suspends camera and orientation acquisition. Entered height and completed
+  Help suspends camera and orientation acquisition. The saved input and completed
   results remain available; an incomplete endpoint pair is discarded.
 - The first activation of each method automatically opens its tutorial after the
   measurement entrance has completed. Only tutorial dismissal records completion,
@@ -131,21 +133,19 @@ future validated features; they have no selectable methods.
   The three steps are: enter the object height, capture
   the top, then tilt the phone without moving its position and capture the bottom.
   Important gives four practical tips about fixed position, vertical aiming, zoom
-  and using a known height. Steadiness is not presented as measurement accuracy.
+  and using a known height. Known Distance has its own looping illustration with
+  a static frame when motion is disabled. Its instructions show entering distance
+  and estimating height from endpoints on one vertical line. Steadiness is not presented as accuracy.
 - The circular bottom-right **Home** control uses a house icon and returns to
-  the initial Home card and clears the method completely. Restart retains height
-  while clearing captures/results. Android Back while the distance result is displayed
-  performs the same Restart action, retaining height and prompting a fresh top capture.
-  From the unfinished camera workspace, Android Back clears height/captures and
-  returns directly to **Enter height** with acquisition stopped; the next
-  Back exits the method. The last available camera image and controls fade into
-  the height prompt over 225 ms; acquisition stops immediately. Without an
-  available image, the prompt fades over the themed waiting surface. The camera's Edit height button opens a draft keypad;
-  Back from that editor discards draft changes and returns to the camera with the
-  saved height retained. Initial-entry cancellation returns to Enter height;
-  completed-result editor cancellation preserves the result. Covering
-  surfaces keep their existing Back hierarchy.
-  Capture retains its existing behavior.
+  the initial Home card and clears the method completely. Restart, including Android
+  Back from a result, retains the input and prompts a fresh top capture. From the
+  unfinished camera workspace, Android Back clears the input and captures and
+  returns directly to the method's entry prompt; the next Back exits the method.
+  The last available camera image and controls fade into the prompt over 225 ms;
+  acquisition stops immediately. Without an image, the prompt fades over the themed
+  waiting surface. Back from the keypad discards the draft and returns to its
+  underlying camera, entry prompt or result. Covering surfaces keep their existing
+  Back hierarchy.
 - A circular Settings control with a standard rounded gear sits at top right,
   using a slightly richer purple than the other tonal controls.
   It opens full-screen dark Material 3 settings with or without an active method.
@@ -164,18 +164,18 @@ future validated features; they have no selectable methods.
   with the opposite direction on Back. Outgoing controls and the covered
   measurement remain blocked until transitions finish. Motion follows the system
   animation scale; restored destinations appear directly without replaying entry.
-  Opening Settings preserves the selected method, height and completed result,
+  Opening Settings preserves the selected method, saved input and completed result,
   suspends acquisition and discards an incomplete endpoint pair. Acquisition
   resumes only after the covering surface finishes closing.
 - Units initialize once from the device's regional measurement preferences,
   independently of app language, using Android ICU. Mixed-system regions such as
   the UK and unknown regions default to Metric. Existing saved preferences and later Settings choices always take
-  priority. Metric uses meters; Imperial uses decimal feet for heights and
-  short distances; long results automatically use kilometers or miles as described
-  below. Tapping the units row switches immediately, including existing
-  results. Height entry defaults to meters or decimal feet and offers a local
+  priority. Base units are meters and decimal feet. The horizontal-distance result
+  switches to kilometers or miles at the thresholds below. Tapping the units row
+  switches immediately, including existing
+  results. Length entry defaults to meters or decimal feet and offers a local
   m/cm or ft/in toggle without changing the global preference.
-  Stored physical values remain in meters; changing units neither edits height nor
+  Stored physical values remain in meters; changing units neither edits the input nor
   recalculates geometry or resets captures. Presentation rounding never changes stored values.
 - Language automatically follows the first supported device language in preference
   order, falling back to English when none is supported. Settings lists only
@@ -186,7 +186,7 @@ future validated features; they have no selectable methods.
   language settings and the in-app picker share the same override on Android 13+;
   AppCompat supports Android 12 and 12L. Language changes update text and number
   formatting in place, without restarting the Activity or blanking the screen.
-  The language selector, method, height and completed results stay in
+  The language selector, method, saved input and completed results stay in
   place; acquisition remains suspended throughout Settings. Back
   returns to main Settings. Language and units are independent.
 - Developer Options persists **Enable diagnostics**, off by default. A normal **?**
@@ -194,7 +194,7 @@ future validated features; they have no selectable methods.
   scrollable, read-only Diagnostics surface with haptic feedback and a separate
   accessible action. Disabled holds do nothing. Diagnostics shows the active
   method, measurement/capture readiness, camera identity and mapping, sensor source
-  and quality, and Known Object Height endpoint geometry, sensitivities and
+  and quality, and the active method's endpoint geometry, sensitivities and
   unquantified uncertainty. Missing prerequisites are inactive, not hardware
   failures; missing/invalid values remain unavailable. Angles use degrees and
   lengths/sensitivities follow global units. Recent stability is not calibrated
@@ -202,7 +202,7 @@ future validated features; they have no selectable methods.
   measurement interface; diagnostics does not request permissions, initialize or
   restart hardware, record observations, or edit/recompute measurements. Opening it
   suspends acquisition and discards an incomplete endpoint pair while preserving
-  entered height and completed results. Settings, selection,
+  saved input and completed results. Settings, selection,
   tutorials and diagnostics cannot be operated together.
 - **Erase all app data** requires explicit confirmation explaining irreversibility,
   preferences/tutorial removal and app closure. Cancel changes nothing. Android
@@ -215,27 +215,28 @@ future validated features; they have no selectable methods.
   above the navigation inset for easier thumb access. Capture availability changes
   fade its existing shutter/border colors over 150 ms; capture is disabled immediately. Restart and Home sit
   symmetrically closer to the large, solid shutter-style Capture button.
-- After method selection, until a positive finite height is saved, a tonal rounded
-  workspace centers a decorative vertical-dimension icon, an object-height heading,
-  a short explanation and a primary **Enter height** action.
+- After method selection, until a supported positive finite length is saved, a
+  tonal rounded workspace centers an icon, heading, explanation and primary entry
+  action: **Enter height** for object height or **Enter distance** for horizontal distance.
   The group scrolls when space or text size requires it, without starting camera or
   orientation acquisition or requesting camera permission. Entry uses the global
   unit system (meters or decimal feet), accepts decimal
   point or comma, without grouping separators. A rounded, borderless preview-edge
-  control edits height during acquisition or recovery. Its label uses grouped plain
-  decimals, omits zero padding, keeps one decimal for whole values and retains the
-  six-significant-digit display cap; stored height remains
-  unchanged. The height action stays at the top edge of the preview; where its
-  full label cannot fit, it shows the
-  height cue, a single-line value with ellipsis when needed, and the unit. Its
-  accessible edit description retains the complete display value. All three height actions open the same embedded keypad in the rounded
-  camera/result container, retaining its ordinary size and placement. The initial
-  **Enter height** action never opens the editor automatically.
-  A new height starts empty; existing heights open in meters or decimal feet
+  control edits the input during acquisition or recovery. Its label uses grouped
+  plain decimals, omits zero padding, keeps one decimal for whole values and retains
+  the six-significant-digit display cap; the stored value remains unchanged. The
+  action stays at the top edge of the preview; where its full label cannot fit, it
+  shows a dimension cue, a single-line value with ellipsis when needed, and the unit.
+  Its accessible edit description retains the complete display value. The prompt,
+  preview control and completed result row open the same embedded keypad in the
+  rounded camera/result container, retaining its ordinary size and placement.
+  The editor never opens automatically.
+  A new input starts empty; an existing value opens in meters or decimal feet
   according to Settings, with converted text truncated to four fractional digits.
-  Unchanged confirmation still retains the exact stored physical value. Local m/cm and ft/in toggles convert the
-  physical height without cumulative rounding or changing global units. Imperial
-  entry uses decimal feet or inches, never combined feet-and-inches. A neutral
+  Unchanged confirmation still retains the exact stored physical value. Local m/cm
+  and ft/in toggles convert the input without cumulative rounding or changing
+  global units. Imperial entry uses decimal feet or inches, never combined
+  feet-and-inches. A neutral
   surface-colored rounded rectangle slides between the two unit labels. Unit
   buttons have rounded rectangular visuals and larger hit targets, without touch
   ripple or pressed-state feedback. Numeric entry accepts up
@@ -243,11 +244,10 @@ future validated features; they have no selectable methods.
   unchanged and briefly shakes the number, with localized accessibility feedback.
   Conversion-generated values may exceed ten digits without losing physical precision.
   Digits, the localized decimal separator and backspace edit a temporary draft;
-  **Enter** confirms only supported positive finite heights. The back arrow and
-  Android Back discard the draft and return to its underlying camera, result or
-  initial height prompt, preserving any previously saved height/result. No text field,
-  separate height dialog or software keyboard is used. Hardware digits, point/comma,
-  Backspace, Enter and Escape are supported. Smaller rounded rectangular number
+  **Enter** confirms only supported positive finite lengths. The back arrow and
+  Android Back discard the draft. No text field, separate input dialog or software
+  keyboard is used. Hardware digits, point/comma, Backspace, Enter and Escape
+  are supported. Smaller rounded rectangular number
   keys keep the same colors when disabled. Invalid input, including empty or zero,
   disables **Enter** immediately and dims it through a short 150 ms fade; valid
   input fades it back to full emphasis. The keypad retains its ordinary arrangement
@@ -260,7 +260,7 @@ future validated features; they have no selectable methods.
   Camera and editor share a restrained 225 ms opacity transition over an opaque
   themed surface. The prompt and keypad share one cover transition, so initial
   confirmation fades directly from keypad to the waiting camera without showing
-  Enter height again. Opening the camera's editor retains the last image
+  the entry prompt again. Opening the camera's editor retains the last image
   beneath the incoming keypad instead of replacing it with a solid color first.
   On return from the keypad, Settings or Help, the preview draws beneath its native
   themed cover until streaming, initial zoom settling and a subsequent draw
@@ -272,20 +272,20 @@ future validated features; they have no selectable methods.
   system animation scaling. The draft survives Activity recreation within the session.
   Settings, Help, Home and enabled diagnostics remain available during editing.
   Settings, Help and diagnostics preserve the unconfirmed draft and its selected
-  entry unit, saved height and completed result while acquisition stays stopped.
+  entry unit, saved input and completed result while acquisition stays stopped.
   Changing global units converts a retained draft into that system's base unit
   without committing it. Home discards the draft and clears the entire method.
-  Restart also discards the draft and starts a new measurement with saved height.
+  Restart also discards the draft and starts a new measurement with the saved input.
   The reserved shutter-caption area fades its instruction out during editing;
   normal top/bottom instruction changes also crossfade.
-- Camera and orientation acquisition run only with valid height, permission and
+- Camera and orientation acquisition run only with valid input, permission and
   an unfinished measurement in the focused, resumed viewfinder. Settings, diagnostics,
-  tutorials (including pending first-use help), mode/method selection, height editing
+  tutorials (including pending first-use help), mode/method selection, input editing
   and status dialogs suspend acquisition. A collapsed exceptional workspace does
   not acquire. Intentional visible suspension briefly fades the last preview image
   after releasing hardware; streaming fades back in on recovery. Activity inactivity
   releases resources immediately. Completed results keep acquisition stopped until
-  Restart. Correcting a completed height keeps acquisition stopped.
+  Restart. Correcting the input of a completed result keeps acquisition stopped.
 - Rear-camera preview in a rounded rectangle with a thin, centered plus-shaped
   aiming reticle with rounded white strokes and a black outline. Workflow failures
   and near-vertical restrictions receive preview-edge messages; normal aiming
@@ -295,8 +295,8 @@ future validated features; they have no selectable methods.
   only exhausted retries or conditions requiring user action show camera recovery
   controls. Permission recovery remains available. Unexpected sustained preview
   loss is recoverable; brief stream transitions do not trigger rebinding.
-- Known Object Height offers a vertical zoom control below the height editor on
-  the right side of the rounded preview, as well as pinch-to-zoom. Drag the nub up to zoom in or
+- Both methods offer a vertical zoom control below the input edit action on the
+  right side of the rounded preview, as well as pinch-to-zoom. Drag the nub up to zoom in or
   down to zoom out; holding it farther from center changes zoom faster. On release,
   zoom stops and the nub returns to center without resetting the ratio. Both
   inputs use the same CameraX range, from 1× (or the camera's higher supported
@@ -316,12 +316,12 @@ future validated features; they have no selectable methods.
   A lens change updates the aiming-axis mapping, restarts orientation and zoom
   settling, and invalidates an incomplete pair. Expected orientation restarts
   stay quiet; actual sensor discovery/registration failures retain recovery.
-  Zoom controls, the ratio label and the preview-edge height editor fade with
+  Zoom controls, the ratio label and the preview-edge edit action fade with
   preview suspension and streaming recovery, including Settings, mode selection
   and focus loss. Camera and controls share 225 ms fade-ins and fade-outs;
-  outgoing controls stop accepting input immediately. Height editing remains
-  available through the result’s object-height row after completion and through
-  the preview-edge editor on actionable recovery screens.
+  outgoing controls stop accepting input immediately. Input editing remains
+  available through the result's input row after completion and through the
+  preview-edge edit action on actionable recovery screens.
 - Top capture followed by bottom capture within 15 s. **Aim at the top** and
   **Aim at the bottom** remain the stable primary instructions. Routine movement,
   settling, startup, readiness, missing/stale/unreliable sensor readings, small
@@ -365,7 +365,7 @@ future validated features; they have no selectable methods.
   centered below the zoom control, without moving the reticle. If it cannot fit, the existing
   status dialog keeps the message readable. Capture semantics explain
   a blocked horizontal alignment without left/right preview messages.
-- Before height entry, the aiming-caption area stays blank but reserves space
+- Before input is saved, the aiming-caption area stays blank but reserves space
   for both top and bottom instructions at the current text size and width. This
   prevents the preview from shrinking when instructions appear or change.
   Before completion the area shows only the top/bottom instruction; after
@@ -375,54 +375,53 @@ future validated features; they have no selectable methods.
   replaces camera controls and guidance with a clean results surface inside the
   same rounded container, preserving its size and position. The new color fades
   directly over the last available preview image instead of an intermediate black
-  frame; the retained image is discarded when covered. A large
-  **Horizontal distance** value with an ≈ marker counts up from zero over about
-  750 ms with smooth deceleration after the surface finishes its 450 ms fade-in,
-  followed by three sequential 180 ms fades after counting finishes:
-  editable object height, captured elevation difference in degrees, then a short
-  approximation disclaimer near the bottom. This is horizontal distance to the
-  object’s vertical line, not slant range; individual endpoint angles remain in
-  Diagnostics. The height row is an accessible edit action. Confirming a changed
-  height recalculates distance and diagnostics from the original observations,
-  retaining their metadata and completed state without recapture or a new count-up.
-  Unchanged confirmation and cancellation preserve the result; unusable corrections
-  keep the previous measurement and allow the draft to be corrected or cancelled.
-- Result distances use meters below 10,000 m and kilometers at or above that
-  threshold. Imperial results use decimal feet below one mile (5,280 ft) and miles
-  at or above it. The unit is chosen from the unrounded final distance and remains
-  fixed throughout counting; object heights retain meters or feet. Results use
-  locale-specific grouping and decimal separators with HALF_UP rounding. The primary
-  distance uses two fractional digits for ordinary values, including trailing zeros
-  (9.8 → 9.80, 9 → 9.00), throughout counting and at completion. This fills its
+  frame; the retained image is discarded when covered. **Horizontal distance**
+  is the result for Known Object Height; **Estimated Height** is the result for
+  Known Distance. The large value with an ≈ marker counts up from zero over about
+  750 ms with smooth deceleration after the surface finishes its 450 ms fade-in.
+  Three sequential 180 ms fades reveal the editable input (object height or entered
+  horizontal distance), captured elevation difference in degrees, and a short
+  approximation disclaimer. Individual endpoint angles remain in Diagnostics.
+  Confirming a changed input recalculates the result and diagnostics atomically
+  from the original observations, retaining metadata and completed state without
+  recapture or a new count-up. Unchanged confirmation and cancellation preserve
+  the result; unusable corrections leave it intact and keep the draft editable.
+- Known Object Height results use meters below 10,000 m and kilometers at or
+  above that threshold, or decimal feet below one mile (5,280 ft) and miles at or
+  above it. The unit is chosen from the unrounded final distance and remains fixed
+  throughout counting. Known Distance results and both methods' input rows stay in
+  meters or feet. Results use locale-specific grouping and decimal separators
+  with HALF_UP rounding. The primary value uses two fractional digits for ordinary
+  values, including trailing zeros (9.8 → 9.80, 9 → 9.00), throughout counting and
+  at completion. This fills its
   reserved numeric width without an extra gap before short results. Positive values
   below 0.01 use two significant digits in plain decimal form so they do not become
   zero. Large magnitudes remain grouped plain decimals without scientific notation.
-  Supporting height and elevation remain compact: at most two fractional digits for
-  ordinary values, no decimals for integers, and at least one fractional digit for
+  Supporting input and elevation values remain compact: at most two fractional
+  digits for ordinary values, no decimals for integers, and at least one fractional digit for
   non-integers even when rounding reaches a whole value. These display digits are
   not calibrated accuracy; the approximation marker and disclaimer remain.
 - Result animation is presentation-only: ordinary updates, unit/language changes
   and overlay navigation do not replay it. A recreated host shows a retained
   completed result directly. System animation scaling applies; disabled motion
-  shows final distance and supporting information together. Screen readers receive
-  the final approximate horizontal distance, never intermediate counter values.
-  The distance number grows up to 96 sp where it fits; the approximation sign,
+  shows the final result and supporting information together. Screen readers receive
+  the final approximate result, never intermediate counter values.
+  The primary number grows up to 96 sp where it fits; the approximation sign,
   value and smaller unit are measured together to stay within the result width.
   The panel can scroll in constrained windows or at large text sizes; exceptional
   magnitudes can scroll horizontally without reducing readability. Restart remains
-  the existing bottom-left action: it resets immediately with height retained,
+  the existing bottom-left action: it resets immediately with the input retained,
   makes acquisition eligible immediately, and fades the whole outgoing result
   over 225 ms. The single live preview fades in only once actually ready, so a
   slow camera cannot expose an old frame as live.
 - Explicit unquantified uncertainty for nominal captures. There is no validated
   angular-error input or automatic uncertainty range.
-- Restart clears captures/results while retaining height. Height changes during an
-  unfinished measurement reset captures; completed corrections retain evidence.
-  The result has no separate retry control.
-  An incomplete pair is cleared by acquisition interruptions or incompatible
-  camera/sensor sessions. Completed results retain their captured geometry after
-  shutdown, overlays, backgrounding, Activity recreation and height correction
-  until Restart or method exit; measurements are not persisted across process death.
+- Input changes during an unfinished measurement reset captures. The result has
+  no separate retry control. An incomplete pair is cleared by acquisition
+  interruptions or incompatible camera/sensor sessions. Completed results retain
+  their captured geometry after shutdown, overlays, backgrounding, Activity recreation
+  and input correction until Restart or method exit. Measurements are not persisted
+  across process death.
 - Camera permission recovery has one **Allow camera** action. Its explanation and
   button stay visible behind Android's permission dialog, without changing labels
   or adding actions. Repeated taps are blocked while a request is pending. A denial
@@ -431,7 +430,7 @@ future validated features; they have no selectable methods.
   remains visible with captures blocked.
   Granting access fades out the inline permission panel instead of removing it
   abruptly. The fading panel cannot receive input or accessibility focus. The
-  preview-edge height editor is absent until camera permission is granted; it
+  preview-edge edit action is absent until camera permission is granted; it
   appears with the preview/zoom controls or granted-camera recovery.
 - Material 3 baseline dark colors across the app, launch window and system bars,
   independent of the system theme. Neutral surfaces use restrained lavender accents.

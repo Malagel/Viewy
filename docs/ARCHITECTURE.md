@@ -4,8 +4,10 @@
 
 Viewy has one `app` module and one `AppCompatActivity`. `MainActivity` owns
 edge-to-edge setup and resume/pause forwarding. `ViewyScreen` hosts the Material 3 measurement workspace, navigation and overlays.
-The active method supplies its workspace content, instructions, input labels and
-result presentation. The host collects state with lifecycle awareness. Insets, bounded width and a weighted preview reserve space
+`MethodWorkspace` carries the active method's presentation. Known Object Height
+and Known Distance both use `VerticalLengthWorkspace` for the endpoint viewfinder,
+with method-specific input labels and result formatting. The host collects state
+with lifecycle awareness. Insets, bounded width and a weighted preview reserve space
 for capture/navigation without scrolling. Constrained status and exceptional
 viewfinder dialogs preserve readable content; the latter keeps capture/navigation
 fixed while details scroll. Stage instructions span the preview width and are
@@ -59,13 +61,14 @@ editing, Back and acquisition until return. Their existing capture-interruption
 rules still discard unfinished pairs. Method exit cancels the draft and clears
 saved inputs/evidence. Settings marks coverage before changing destination;
 Help/diagnostics use their existing coverage gates. The covered editor cannot
-consume overlay Back. Restart cancels the draft and resets measurement with height retained. Input callbacks also check
-current ViewModel coverage, rejecting stale actions after navigation.
+consume overlay Back. Restart cancels the draft and resets measurement with the
+saved input retained. Input callbacks also check current ViewModel coverage,
+rejecting stale actions after navigation.
 Back and the editor arrow call the draft-only `LengthEditor.cancel`, preserving
-saved height and completed evidence. Camera editing returns to acquisition after
-editor exit; initial-entry cancellation returns to the height prompt. Restart also
-cancels only the draft before resetting captures with height retained. Confirmation consumes the draft
-once; failed correction retains it with an inline error and preserves saved evidence.
+saved input and completed evidence. Camera editing returns to acquisition after
+editor exit; initial-entry cancellation returns to the input prompt. Confirmation
+consumes the draft once; failed correction retains it with an inline error and
+preserves saved evidence.
 Method navigation cancels an outstanding draft. First-use tutorials retain their existing gate.
 
 `LengthEntryUnit` separates local m/cm and ft/in entry from global meters/feet
@@ -89,15 +92,15 @@ moves a neutral 44 × 40 dp rounded rectangle between stable accessible labels o
 180 ms. Each 56 × 48 dp target retains radio-button semantics and has no touch
 indication; the selected position remains visible without pressed feedback.
 
-`MeasurementWorkspaceMotion` selects one cover: height prompt, height editor or
+`MeasurementWorkspaceMotion` selects one cover: length prompt, length editor or
 none over camera/results. One destination-keyed 225 ms opacity transition owns
 both the surface and its controls; the camera/result layer stays mounted outside
 it. The base waiting color is constant. Confirming the initial keypad goes directly
-from editor to no cover, without an independently exiting height-prompt button.
-Prompt return retains the last display height only through the incoming cover.
+from editor to no cover, without an independently exiting prompt button.
+Prompt return retains the last displayed input only through the incoming cover.
 Moving covers block workspace input and acquisition, including a reversed editor
 entrance whose initial/target states are both uncovered. Editor Back/arrow still
-cancel the draft; camera Back clears height, result Back restarts, and overlays keep
+cancel the draft; camera Back clears the input, result Back restarts, and overlays keep
 their own Back priority. Method exit retains its outgoing cover for the existing
 whole-screen navigation instead of also navigating the local workspace.
 
@@ -139,12 +142,12 @@ when the measured wordmark and controls cannot share the available width.
 
 The constrained camera workspace uses a 320 dp preview inside its scrolling content
 with fixed capture/navigation. Oversized recovery/guidance uses the status dialog.
-Resizing into constrained space with a saved height opens the workspace; an opened
+Resizing into constrained space with a saved input opens the workspace; an opened
 dialog stays mounted through subsequent resizing until explicitly collapsed. The
 covered Activity renders the collapsed placeholder even after expansion, keeping
 the actual workspace and native preview in just one window.
 A real window transfer can reattach the preview; it does not change the draft,
-saved height, result or navigation state. Existing acquisition-interruption rules
+saved input, result or navigation state. Existing acquisition-interruption rules
 still apply to unfinished captures. The Scaffold and edge-to-edge dialog each own
 one system-bar/cutout inset application in their respective windows.
 
@@ -164,22 +167,21 @@ The destination host owns Android Back navigation for both the card and measurem
 the card only consumes repeated Back while its own transition is running. During
 measurement entry, the outgoing Home presentation maps the active method to its
 method list so the card does not navigate while fading out. Android Back from
-measurement before height confirmation requests that mode's method list; Home requests the mode list directly.
-Both regular and exceptional-workspace Android Back handlers dispatch through the
-ViewModel's `systemBack`: an active completed result invokes the existing `restart`
-action without navigating, retaining height and reconciling acquisition immediately.
-Back from unfinished camera acquisition calls `returnToHeightPrompt`: it cancels
-any draft, clears the workflow and publishes the height gate before clearing camera
-and orientation resources. The method selection stays active until the next Back.
-The explicit Edit height button still opens the ordinary draft editor; cancelling
-that draft retains height and returns to acquisition. No navigation-history flag or
-copy of the height is stored.
+measurement before input confirmation requests that mode's method list; Home
+requests the mode list directly. Both regular and exceptional-workspace Android
+Back handlers dispatch through the ViewModel's `systemBack`: a completed result
+invokes `restart` without navigating, retaining the input and reconciling acquisition
+immediately. Back from unfinished camera acquisition calls `returnToInput`: it
+cancels any draft, clears the workflow and publishes the new input requirement
+before clearing camera and orientation resources. The method stays active until
+the next Back. Cancelling the explicit preview-edge editor instead retains the
+saved input and returns to acquisition.
 Editor and overlay Back handlers retain priority and their existing cancellation/dismissal behavior.
 
 `MeasurementDestinationHost` animates Home and the entire measurement presentation
 with fades and 20 dp movement: measurement enters from the right over 270 ms
 while the method menu fades in place. Android Back leaving measurement before
-height confirmation uses the shared method-return transition: measurement exits right and the method list enters from the left over
+input confirmation uses the shared method-return transition: measurement exits right and the method list enters from the left over
 270 ms. Both destinations belong to the transition segment, so retained Compose
 callbacks distinguish Android Back from Home without captured navigation state.
 Returning Home retains its 280 ms vertical entrance and the measurement's downward
@@ -267,9 +269,10 @@ documentation actions take a separate footer row
 only when their measured label cannot share the navigation row. Covered tutorial
 scrolling stops for both presentations. Documentation
 scroll state is independent of tutorial paging and saveable across Activity recreation.
-Known Object Height contains the complete distance derivation and sensor/elevation
-article in English and Spanish. Android styled resources preserve bold terms and
-inline monospace text; article headings use bold Material typography. Equation
+Known Object Height retains its distance derivation; Known Distance has a separate
+height derivation. Both English/Spanish articles use the same renderer and reuse
+geometric diagrams and equation assets. Android styled resources preserve bold
+terms and inline monospace text; article headings use bold Material typography. Equation
 blocks use generated, monochrome VectorDrawables,
 tinted with `onSurface` for light/dark readability. Their natural 23 sp sizing follows
 font scaling, capped uniformly by available width to avoid clipping. Boxed final
@@ -290,15 +293,16 @@ Its localized spoken description identifies the components and both angles.
 
 To edit documentation:
 
-1. Add or update matching string resources in `values/strings.xml` and
-   `values-es/strings.xml`.
+1. Add or update matching resources in `values/` and `values-es/`; Known Distance
+   article prose is in `known_distance_documentation.xml`.
 2. Edit the method's ordered blocks in `MethodDocumentationContent.kt`. Register
    future implemented methods by their enum identity, alongside their tutorial.
 3. Add pre-rendered equations or illustrations as VectorDrawable XML or PNG in
    drawable resources. SVG may be retained as source but must be converted for Android.
-4. For Known Object Height equations, edit the original LaTeX in
-   `docs/assets/known-height-equations.json`. In a temporary Python virtual environment,
-   install `matplotlib==3.10.8`, then run `scripts/generate_documentation_equations.py`.
+4. Edit the LaTeX in `docs/assets/known-height-equations.json` or, for the boxed
+   height result, `docs/assets/known-distance-equations.json`. The generator reads
+   both manifests by default. In a temporary Python virtual environment, install
+   `matplotlib==3.10.8`, then run `scripts/generate_documentation_equations.py`.
    Its Mathtext typesetter produces Computer Modern glyph outlines without a TeX
    installation; the generator draws the outer boxed outline and groups complete
    glyphs into short paths with three-decimal coordinate precision. `--check` verifies
@@ -350,16 +354,15 @@ a retained closing request completes its exit. Motion follows system duration sc
 The underlying measurement stays composed; pending/visible help suspends acquisition
 through the shared resource policy.
 
-Tutorial content distinguishes resource-backed prose, bullet lists and the Known
-Object Height illustration. Instructions places it between
-the introduction and steps as an explicit content block. Its transparent 2:1
-Canvas scales uniformly within a centered 440 dp maximum width, with 12 dp
-horizontal illustration margins while prose retains 24 dp margins. One draw-phase
-animation clock runs only while STARTED and is canceled on removal; page/card
-keys restart the sequence on reopening or returning to Instructions. Compose system
-duration scaling applies, with a static distance frame when motion is disabled.
-The illustration owns no hardware or measurement state and exposes one localized
-image description without changing announcements.
+Tutorial content distinguishes resource-backed prose, bullet lists and each
+method's illustration. Instructions places the illustration between introduction
+and steps as an explicit content block. The transparent 2:1 Canvas scales uniformly
+within a centered 440 dp maximum width, with 12 dp horizontal illustration margins
+while prose retains 24 dp margins. Each illustration has its own draw-phase clock,
+active only while STARTED and canceled on removal; page/card keys restart it on
+reopening or returning to Instructions. Compose duration scaling applies, with a
+static result frame when motion is disabled. Each illustration owns no hardware
+or measurement state and exposes one localized image description.
 
 A pure `TutorialCoordinator`, owned by the ViewModel, retains pending requests,
 card identity and current section across Activity recreation. A navigation
@@ -376,7 +379,7 @@ it seen. No timer coordinates navigation and tutorials.
 SharedPreferences file with boolean `seen.<stable method ID>` keys. Dismissal
 writes completion using `apply`; activation, page changes and manual opening do
 not. Only completion persists: process death starts inactive, and an undismissed
-tutorial is eligible on the next method activation. No selection, height, capture,
+tutorial is eligible on the next method activation. No selection, input, capture,
 result, card identity or page is restored from this file.
 
 Source paths below are relative to `app/src/main/java/com/malagel/viewy/`:
@@ -386,6 +389,7 @@ Source paths below are relative to `app/src/main/java/com/malagel/viewy/`:
 | `domain/MeasurementCatalog.kt` | Stable mode and method identities; unavailable modes have no methods. |
 | `domain/VerticalEndpointGeometry.kt` | Shared pure Kotlin ray validation, vertical slope difference, elevations and bearing diagnostics. |
 | `domain/KnownHeightDistance.kt` | Distance estimate, typed failures, sensitivities and conditional input-bound propagation. |
+| `domain/KnownDistanceHeight.kt` | Height estimate, typed failures and signed sensitivities from horizontal distance and shared geometry. |
 | `orientation/OrientationMath.kt` | Pure quaternion parsing/rotation, ray angles and circular differences. |
 | `orientation/OrientationSession.kt` | Pure bounded recent-ray statistics, frame/time validity, captures and pair compatibility. |
 | `orientation/AndroidOrientationAcquisition.kt` | Sensor discovery/registration, callback isolation, freshness publication and cleanup. |
@@ -401,7 +405,7 @@ Source paths below are relative to `app/src/main/java/com/malagel/viewy/`:
 | `ui/MeasurementSelection.kt` | Reusable animated card lists with scrollable entries, disabled modes and input gates. |
 | `tutorial/TutorialCoordinator.kt` | Pure help coordination, navigation/card callback identity and temporary presentation state; no measurement or hardware access. |
 | `tutorial/LocalTutorialSeenStore.kt` | Small local completion store keyed by stable method ID. |
-| `ui/MethodTutorialContent.kt` and `ui/MethodTutorialDialog.kt` | Resource-based prose/equation blocks and reusable single-card presentation with three shared sections. |
+| `ui/MethodTutorialContent.kt`, `ui/MethodTutorialDialog.kt`, `ui/MethodDocumentationContent.kt` | Method-specific tutorial and article content; shared two-page tutorial and documentation host. |
 | `ui/TutorialMathNotation.kt` and `ui/TutorialEquation.kt` | Pure authored-notation parsing and native mathematical layout with localized spoken descriptions. |
 | `ui/LengthLabelText.kt` | Locale-aware plain-decimal result formatting/counter frames and six-significant-digit length labels; full-precision editable input is untouched. |
 | `ui/MeasurementResultPanel.kt` and `ui/ResultPresentation.kt` | Result layout, host-local entry identity, deterministic reveal timeline and retained result exit; no measurement or hardware ownership. |
@@ -409,9 +413,10 @@ Source paths below are relative to `app/src/main/java/com/malagel/viewy/`:
 | `ui/AlignmentGuidance.kt` and `ui/AlignmentChevrons.kt` | Deterministic alignment presentation filtering and decorative Compose chevrons; independent of capture validation. |
 | `measurement/MeasurementSession.kt` | Method-to-session selection, immutable method snapshots and optional camera/length requirements. |
 | `measurement/EndpointCapture.kt` | Top/bottom progression, observation compatibility, stability, alignment, capture timing, interruption and retry; delegates pair assessment to the method. |
-| `measurement/KnownHeightWorkflow.kt` | Object-height input, distance estimation, completed height correction and typed result state. |
+| `measurement/VerticalLengthWorkflow.kt` | Shared length input, restart and atomic correction using `EndpointCapture` evidence. |
+| `measurement/KnownHeightWorkflow.kt`, `measurement/KnownDistanceWorkflow.kt` | Typed `KnownHeightState` and `KnownDistanceState` snapshots with their respective estimators. |
 | `ui/MeasurementViewModel.kt` | Selection, active-session and overlay coordination, shared hardware adapters and immutable StateFlow snapshots. |
-| `ui/MethodWorkspace.kt`, `ui/KnownHeightWorkspace.kt`, `ui/EndpointViewfinder.kt` | Method presentation and reusable camera layout, with slots for method controls. |
+| `ui/MethodWorkspace.kt`, `ui/VerticalLengthWorkspace.kt`, `ui/EndpointViewfinder.kt` | Method presentation and reusable vertical-length camera layout, with method-specific labels and results. |
 | `settings/AppPreferences.kt` | Typed global units and diagnostics preferences in one application-context Preferences DataStore, independent of tutorials. |
 | `settings/SettingsViewModel.kt` and `ui/SettingsScreen.kt` | Observable load/write/error state and retained, temporary settings navigation with animated child destinations. |
 | `ui/ScreenNavigationMotion.kt` | Shared host-window overlay motion, outgoing-destination retention and input/accessibility gates; never owns measurement or preference state. |
@@ -425,39 +430,43 @@ adapter uses application context; there is no background sensor service.
 
 ## Measurement domain
 
-`VerticalEndpointGeometry` validates and scales rays and computes the slope
-difference, elevations and signed bearing difference independently of an estimator.
-`KnownHeightDistance.estimate` accepts positive height H in meters and two finite,
-nonzero 3D rays in the same gravity-aligned frame: +Z up, X/Y horizontal. Ray
-magnitude is irrelevant; pitch alone is insufficient. With elevation
-`atan2(z, hypot(x,y))`, horizontal distance is:
+`VerticalEndpointGeometry` validates and scales finite, nonzero 3D rays in the
+same gravity-aligned frame (+Z up, X/Y horizontal). It computes slope difference,
+elevations and signed bearing difference for both estimators. Ray magnitude is
+irrelevant; pitch alone is insufficient. Elevation is `atan2(z, hypot(x,y))`.
 
 ```
-distance = H / (topSlope - bottomSlope)
 slope = z / hypot(x,y)
+slopeDifference = topSlope - bottomSlope
+D = H / slopeDifference   (KnownHeightDistance)
+H = D * slopeDifference   (KnownDistanceHeight)
 ```
 
-The object is assumed vertical, both endpoints share one horizontal position,
-and the camera stays approximately stationary. This estimates horizontal distance
-to that vertical line, not slant range or general 3D endpoint geometry. The domain
-diagnoses bearing mismatch without rejecting it; the workflow applies usability
-gates. Misaligned results remain conditional on the geometric assumptions.
+Both assume a fixed camera position and endpoints on one vertical line. `H` is
+vertical endpoint separation; `D` is horizontal distance from the camera to that
+line, not slant range to either endpoint. The domain diagnoses bearing mismatch
+without rejecting it; the workflow applies alignment and other usability gates.
 
-Typed failures distinguish invalid height/rays/bounds, undefined horizontal
-bearing, reversed endpoints, degenerate elevations and unusable distance. Exactly
+Both estimates require positive finite inputs and usable positive finite results
+in meters. Typed failures distinguish invalid inputs/rays, undefined horizontal
+bearing, reversed endpoints, degenerate elevations and unusable results. Exactly
 vertical rays have undefined bearing; finite nonvertical rays near a pole may
 still yield usable nominal geometry. Scaling and cancellation-resistant arithmetic
 protect extreme inputs. A relative floating-point resolution guard distinguishes
 degeneracy from reversed order; it is not a calibrated angular threshold.
 
-Diagnostics include elevations, separation, wrapped signed **top minus bottom**
-bearing and absolute first-order elevation sensitivities in meters/radian.
-Sensitivity describes conditioning, not error. An overflowing derivative is null.
-Bearing differences follow the short circular arc in `[-pi, pi]`; antipodal sign
-is ambiguous. Near-pole bearing reliability depends on input accuracy.
+Diagnostics include elevations, separation and wrapped signed **top minus bottom**
+bearing. Bearing differences follow the short circular arc in `[-pi, pi]`; antipodal
+sign is ambiguous. Near-pole bearing reliability depends on input accuracy.
+`KnownHeightDistance` reports absolute first-order elevation sensitivities.
+`KnownDistanceHeight` reports signed derivatives `D * sec²(topElevation)` and
+`-D * sec²(bottomElevation)` in meters/radian, plus `slopeDifference` (height
+change per unit of entered distance, using the same length unit). An overflowing
+angular derivative is null. Sensitivities describe conditioning, not error.
 
-Optional `InputBounds` are inclusive absolute height/elevation bounds. Each
-supplied bound must be finite, ordered and contain its nominal value; height
+Only `KnownHeightDistance` supports optional `InputBounds`, inclusive absolute
+height/elevation bounds. Each supplied bound must be finite, ordered and contain
+its nominal value; height
 bounds are positive and elevation bounds lie strictly inside `(-pi/2, pi/2)`.
 Invalid partial bounds are rejected; valid incomplete bounds preserve the estimate
 with `Unavailable` uncertainty. A usable extreme ray can have its nominal angle
@@ -470,9 +479,9 @@ Nonpositive-denominator combinations cannot describe the assumed geometry. Bound
 use Double arithmetic, not formally outward-rounded interval arithmetic. They
 are conditional on supplied bounds and assumptions, not confidence intervals;
 unspecified sensor bias, object tilt, translation and calibration errors are not
-included. Production supplies nominal inputs only and does not infer bounds from
-stationary variation. The main result is a concise approximate distance, with
-unquantified uncertainty exposed through the result accessibility description; there is no bounded-input editor.
+included. The app supplies nominal inputs only and does not infer bounds from
+stationary variation. Both result accessibility descriptions identify uncertainty
+as unquantified; neither method exposes a bounded-input editor.
 
 ## Coordinate systems and optical mapping
 
@@ -591,12 +600,13 @@ recording, focus lock, automatic endpoint detection or camera extension.
 Method hardware requirements, acquisition eligibility and completed measurement
 state are separate contracts. `MeasurementUiState.acquisitionEligible` requires
 a camera request from the active session snapshot, permission, a resumed Activity,
-a visible and focused viewfinder window, and no covering navigation/editor. Known
-Object Height requests the camera only with saved height and an unfinished measurement.
+a visible and focused viewfinder window, and no covering navigation/editor.
+Both vertical-length methods request the camera only with saved input and an
+unfinished measurement.
 Camera permission and length entry are not global prerequisites for activating a method.
 Settings/diagnostics remain covering through exit animation; method entry remains
 covered until the tutorial coordinator accepts its tokened entrance-completion
-acknowledgement. Home and Methods have no active hardware method. Pending first-use help also blocks startup. Height editing and
+acknowledgement. Home and Methods have no active hardware method. Pending first-use help also blocks startup. Length editing and
 status dialogs suspend acquisition; a collapsed exceptional workspace is inactive.
 The actual workspace window supplies focus, so an open exceptional dialog can
 acquire even though its Activity window has lost focus.
@@ -661,7 +671,7 @@ Capture requires a presented OPEN/STREAMING preview, a verified active ID on
 multi-camera devices, settled zoom and current orientation readiness. Permission
 is rechecked on resume; denial retains permission recovery controls. The missing-permission explanation
 stays drawn on an uncovered viewfinder during Activity pause or window-focus loss,
-including while Android owns the permission dialog. Acquisition and height editing
+including while Android owns the permission dialog. Acquisition and length editing
 still require the existing resumed/focused gates. `CameraPermissionRecovery` keeps
 pending requests separate from denial. Its sole action always reads Allow camera;
 a denied result with no further rationale routes the next explicit tap to Android
@@ -739,20 +749,18 @@ gate remains in force. Cleanup cancels pending draw callbacks. No arbitrary star
 sleep or image-brightness heuristic is used.
 
 `MeasurementUiState.previewVisible` supplies the same eligible-and-ready target
-for the live camera and zoom controls. The preview-edge height editor shares that
-target during acquisition, with an uncovered, focused recovery exception
-that keeps height editable without a live camera after permission is granted.
-Missing camera permission always hides that editor. On completion it is removed;
-height editing belongs to the result panel’s object-height action. The height
-control stays at the top edge, with zoom and its ratio label directly below it
+for the live camera and zoom controls. The preview-edge input action shares that
+target during acquisition, with an uncovered, focused recovery exception that keeps
+input editable without a live camera after permission is granted. Missing permission
+always hides the action. On completion, editing moves to the result panel's input
+row. The preview action stays at the top edge, with zoom and its ratio label below it
 on the right. Full-width guidance stays centered on the bottom edge. It reserves
 its measured height before the upper controls are laid out; guidance that does
 not fit the viewfinder's height uses the status dialog.
-A full height label falls back to a height cue,
-ellipsized single-line number and separate unit when constrained; accessibility
-retains the complete formatted height/edit description. This does not change
-height storage or editable input. Common viewfinder interaction
-gates hide both controls for overlays, height editing, focus loss and inactivity.
+A full input label falls back to a dimension cue, ellipsized single-line number
+and separate unit when constrained; accessibility retains the complete formatted
+edit description. This does not change storage or editable input. Common viewfinder
+interaction gates hide both controls for overlays, length editing, focus loss and inactivity.
 The controls and preview reveal share a 225 ms duration. Local opaque covers own
 image exit; independent visible suspensions fade the snapshot over the same duration. Outgoing zoom retains its last visible ratio and
 control appearance until exit completes, even when camera snapshots reset.
@@ -766,17 +774,18 @@ Selection is held in the ViewModel separately from the active method session.
 `MeasurementSelection` has typed Home/Methods/Measurement destinations, with an
 active method derived only from Measurement. A new ViewModel starts at Home;
 legacy persisted selection is ignored. Tutorial completion cannot activate a method.
-Activity recreation retains navigation, height and completed results in memory;
+Activity recreation retains navigation, saved input and completed results in memory;
 process death starts at Home. Leaving Measurement for Home or Methods immediately
 drops the active session and its draft before synchronous resource cleanup clears
 camera/orientation diagnostics. Each activation constructs a fresh method session.
-Known Object Height restart retains height; returning to its input prompt clears
-physical input, evidence, completion and live readiness without leaving the method. `MeasurementResources.clear` additionally drops camera
-metadata/zoom and pending retry ownership; the orientation adapter clears discovery
-snapshots after stopping. Reentry is height-gated from a fresh state. Outgoing
-measurement content may retain only its presentation through navigation motion.
-Camera labels receive the retained snapshot's non-null height explicitly, while
-visibility, interaction and resource eligibility use the current cleared state.
+Returning to the input prompt clears input, evidence, completion and live
+readiness without leaving the method. `MeasurementResources.clear` additionally
+drops camera metadata/zoom and pending retry ownership; the orientation adapter
+clears discovery snapshots after stopping. Reentry starts without input; no result
+prefills another method. Outgoing measurement content may retain only its
+presentation through navigation motion. Camera labels receive the retained
+snapshot's input, while visibility, interaction and resource eligibility use the
+current cleared state.
 `MeasurementUiState.methodActivationId` increments on method entry, stays stable
 through overlays and exit, and keys the workspace composition, retained draft,
 measurement snapshot and result-entry memory. A subsequent activation cannot
@@ -784,7 +793,7 @@ reuse an outgoing result panel or its exit animation; its first frame is fresh. 
 permission grants and tutorial completion do not belong to a method session.
 Unavailable modes have no activation path.
 
-Known Object Height requires a positive finite saved height before offering camera
+Both methods require a supported positive finite input before offering camera
 permission recovery. Orientation additionally requires the method's orientation
 capability and a ready camera mapping. Every interruption clears live orientation,
 its frame and an incomplete pair; source/frame/mapping changes and pair expiry
@@ -792,8 +801,8 @@ still invalidate incomplete captures. Completed top/bottom observations and the
 stored estimate are immutable measurement evidence, independent of current
 hardware readiness. Camera loss, sensor shutdown and later frame changes never
 clear them while the method remains active; method exit clears them explicitly.
-Acquisition stays stopped behind results, including height corrections.
-Restart clears the result and allows a fresh eligible session with entered height retained.
+Acquisition stays stopped behind results, including input corrections.
+Restart clears the result and allows a fresh eligible session with saved input retained.
 No hardware session or measurement survives process death.
 
 `MeasurementResultOverlay` receives localized result content from the method and
@@ -819,52 +828,51 @@ replace value content directly while a new equal-valued measurement can replace
 even an unfinished exit at long system animation scales. It initializes with an existing completion identity as already presented, including
 Activity recreation, and retains consumed identity across exceptional-workspace
 remounts. No animation state enters the workflow or process-death persistence.
-The result surface enters with a 450 ms fade before the distance appears;
+The result surface enters with a 450 ms fade before the primary value appears;
 restored visible results appear directly. One Compose Animatable drives a linear
 1740 ms timeline: the first 450 ms allow the surface to fill, followed by a
-750 ms clamped ease-out counter fraction, then height, separation and disclaimer each
+750 ms clamped ease-out counter fraction, then input, separation and disclaimer each
 fade over 180 ms. Leaving RESULT cancels entry; disposal cancels all remaining
 work. Compose duration scaling reaches the final timeline directly when disabled.
 Hidden rows reserve layout space but have no accessibility targets; the counter
-exposes only its final localized approximate horizontal-distance description.
-The object-height button has a localized edit action. Exit revokes result input,
-focus and semantics while retaining its visual section. Scrollable content and a
-minimum readable distance font handle constrained bounds without resizing the host.
-Distance fitting measures the final number, approximation glyph and unit at their
-actual separate font sizes, including gaps and a glyph-edge allowance. It selects
+exposes only the final localized approximate result description. The input row
+has a localized edit action. Exit revokes result input, focus and semantics while
+retaining its visual section. Scrollable content and a minimum readable font handle
+constrained bounds without resizing the host. Fitting measures the final number,
+approximation glyph and unit at their separate font sizes, including gaps and a
+glyph-edge allowance. It selects
 up to 96 sp, with proportional line heights; the 28 sp minimum and horizontal
 scroll fallback retain very long values without drawing outside the result area.
 
-Result distance units are chosen once per destination: meters below 10,000 m,
-kilometers at or above it; feet below 1,609.344 m (one mile), miles at or above it.
-The comparison uses unrounded meters, and the chosen unit stays fixed from zero
-through completion. Height formatting uses base units independently.
+Known Object Height's distance result uses meters below 10,000 m, kilometers at
+or above it; feet below 1,609.344 m (one mile), miles at or above it. The comparison
+uses unrounded meters and the unit stays fixed through counting. Known Distance's
+height result and both editable input rows use base units (m/ft).
 Number presentation uses localized grouped plain decimals, HALF_UP to hundredths
-for ordinary values and two significant digits below 0.01. Primary-distance
+for ordinary values and two significant digits below 0.01. Primary result
 frames and final text retain the destination's fractional padding (at least two
 places), matching the measured layout text rather than leaving unused decimal
-space before a right-aligned value. Supporting height and elevation omit decimals
+space before a right-aligned value. Supporting input and elevation omit decimals
 for integers and retain at least one fractional digit for non-integers even when
 rounded to an integer. Display-only decimal arithmetic keeps large converted feet
 finite without changing stored Double values or geometry. Counter frames share
 the destination’s decimal scale and a measured fixed numeric slot with tabular
-digits; the final frame uses exactly the normal formatted result. Height labels
+digits; the final frame uses exactly the normal formatted result. Preview input labels
 retain their six-significant-digit cap in plain decimal form. Editable input
 retains its independent full-precision, ungrouped representation.
 
 `EndpointCapture` owns top/bottom/correction/completion transitions, observation
 compatibility and retry. Only after a pair passes acquisition gates does it ask
-the method to assess it. Known Object Height owns input and math validation;
-`setHeight` restarts unfinished measurements.
-`correctCompletedHeight` validates the stored compatible pair and calls the existing
-`KnownHeightDistance.estimate` with new meters and original viewing directions.
-Success atomically replaces height, estimate and diagnostics while preserving stage,
-observations, metadata, completion identity and notice identity. Equal height is a
-no-op; invalid height/geometry/arithmetic leaves the entire state untouched.
-No capture/completion event or acquisition restart is emitted. Nominal uncertainty
-remains unavailable. Editing after a pending top still invalidates that pair on
-suspension and reuses the existing capture-cleared notice on return, including
-changed-height confirmation. The workflow retains
+the method to assess it. Both methods share readiness, alignment (0.45°), minimum
+separation (0.5°), timing and zoom rules. `VerticalLengthWorkflow` owns input and
+restarts unfinished measurements on a changed value. For a completed correction,
+it checks the retained pair's compatibility and runs the active estimator with
+new meters and the original directions. Success atomically replaces input,
+estimate and diagnostics while preserving stage, observations, metadata, completion
+and notice identities. An unchanged input is a no-op; an unusable correction leaves
+the state untouched. Editing a completed result does not restart acquisition.
+Editing after a pending top still clears that pair on suspension and retains the
+existing capture-cleared notice on return. The workflow retains
 bottom-recapture support with frame/time checks; the measurement UI exposes
 Restart (also invoked by Android Back from results) as its only retry action. Alignment works independently of height
 or distance geometry: positive **current minus top** wrapped bearing means turn
@@ -950,9 +958,11 @@ state; mapping exposes whether usable pose metadata or the uncalibrated fallback
 was used. Sensor snapshots distinguish discovery, registration failure and
 running quality without interpreting raw debug strings. `DiagnosticsPresentation`
 projects shared acquisition and endpoint readiness without a clock, polling or
-hardware calls. Known Object Height supplies its own diagnostic rows, rejects
-invalid/incompatible residual endpoints, and uses stored `DistanceDiagnostics`
-without re-estimating geometry. Conversion is for locale-aware display only. Sensitivities use distance units per degree. No A/B
+hardware calls. Method-specific rows use retained `DistanceDiagnostics` or
+`HeightDiagnostics` with compatible endpoint evidence, without re-estimating
+geometry. Display converts angular sensitivities from per radian to m/° or ft/°
+(multiply by π/180 before unit conversion). Known Distance also displays height
+change per m or ft of input in that same unit (m/m or ft/ft). No A/B
 recording, debug sensor selection or diagnostics restart actions remain;
 `compareObservations` remains shared by production capture compatibility checks.
 
@@ -1052,9 +1062,9 @@ loading, write and storage-error states. Measurement UI waits for the first save
 snapshot instead of briefly showing default units. DataStore edits are serialized;
 rows are disabled while writing and failures expose Retry. Units and diagnostics
 are independent of tutorial completion. Language is never copied into DataStore.
-The global presentation unit is passed into height/result rendering; the workflow
-owns only physical height in meters. Unit changes have no workflow/reconciliation
-call, preserving capture/result identity and internal precision. Editable height
+The global presentation unit is passed into input/result rendering; the workflow
+stores physical lengths in meters. Unit changes have no workflow/reconciliation
+call, preserving capture/result identity and internal precision. Editable input
 uses the display decimal separator and full plain-decimal precision with point/comma
 key input. Saving untouched input reuses the exact stored meter value.
 

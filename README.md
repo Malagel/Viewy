@@ -1,53 +1,52 @@
 # Viewy
 
 Viewy is an offline Android app for approximate physical measurements using phone
-cameras, orientation sensors and other supported hardware. The current method
-estimates horizontal distance to a vertical object from its assumed height and
-two aiming directions. Release application ID: `com.malagel.viewy`.
+cameras, orientation sensors and other supported hardware. **Long Distance → Known
+Object Height** estimates horizontal distance from an entered height; **Height →
+Known Distance** estimates vertical height from an entered horizontal distance.
+Both use two aiming directions. Release application ID: `com.malagel.viewy`.
 
 ## Basic usage
 
 1. On first launch, continue through Welcome, Permissions and Completion. Camera
    access is optional here and can be allowed later in a measurement method.
    Units initialize from the device region and remain changeable in Settings.
-   Subsequent launches open Home with no active measurement. Tap **Long Distance**,
-   then **Known Object Height**. Before height entry, Android Back returns to the method list;
-   **Home** returns directly to all modes.
+   Subsequent launches open Home with no active measurement. Select the mode and
+   method for the quantity you want to estimate. Before saving an input, Android
+   Back returns to the method list; **Home** returns directly to all modes.
    Mode/method lists slide inside the card. Measurement fades in from the right;
    Back to the method list reverses the horizontal motion; Home uses a vertical fade/slide.
-   Android Back from the camera returns directly to Enter height;
-   from a distance result it restarts measurement, retaining height.
+   Android Back from the camera clears the input and returns to its entry prompt;
+   from a result it restarts measurement, retaining the input.
    On first activation, read and dismiss the method tutorial. The **?** button
    beside the settings gear reopens it. Advance from **Instructions** with **>**,
    or swipe left; swipe right from **Important** to return. Read the tips and use
    the bottom-right **<** to go back or **X** to close. Android Back returns one
    tutorial page at a time and closes from Instructions. **How does it work?** opens
    scrollable method documentation; its top-left back arrow or Android Back returns
-   to the same Important page and scroll position. Tap **Enter height** and save the vertical distance
-   between the object's endpoints with the embedded keypad. Metric offers m/cm;
-   Imperial offers decimal ft/in, following Settings without changing global units.
-   Tap **Enter** to confirm. Back from the camera returns to **Enter height**;
-   the next Back exits the method. Back from the camera's height editor instead
-   discards the draft and returns to the camera with saved height. Then allow camera access when
-   prompted by the viewfinder controls. Editing stays inside the rounded workspace
-   without opening the software keyboard.
+   to the same Important page and scroll position. Tap **Enter height** for the
+   vertical separation of the endpoints, or **Enter distance** for the horizontal
+   distance from the camera to their vertical line, not the slant range. Enter the
+   value manually; measurements are not transferred between methods. The embedded
+   keypad offers m/cm or decimal ft/in according to Settings, without changing
+   global units. Tap **Enter** to confirm, then allow camera access when prompted.
+   Back from the editor discards the draft without changing any saved input.
 2. Keep the camera location fixed. Aim the centered reticle at the top, stop for
    about one second, then capture while still.
 3. Aim at the bottom on the same vertical line, settle, and capture within 15 s
    of the top capture. Remain still briefly after each capture.
-4. Read the approximate horizontal distance inside the former camera container.
-   Long results use kilometers from 10,000 m or miles from 5,280 ft.
-   The distance counts up, followed by editable object height, elevation difference
-   and an approximation disclaimer. Use the circular **Restart** arrow at bottom
-   left to try again; the result fades out as acquisition resumes. Tap the height
-   row to correct it; confirmation recalculates from the same captured directions
-   without another capture or count-up. Camera and orientation
-   acquisition stop immediately on completion.
+4. Read the approximate **Horizontal distance** or **Estimated Height** inside the
+   former camera container. Height stays in m or ft; distance switches to km from
+   10,000 m or mi from 5,280 ft. The result counts up, followed by the editable
+   input, elevation difference and an approximation disclaimer. Tap the input row
+   to correct it using the same captures, without a new count-up. The circular
+   **Restart** arrow starts a fresh capture with the input retained. Camera and
+   orientation acquisition stop immediately on completion.
 
 The app uses Material 3's baseline dark palette. The normal portrait screen keeps
 capture/navigation visible without scrolling; the static embedded keypad fits
 proportionally inside the measurement container. Settings and Help preserve a
-height draft; Home clears the method completely so its next opening starts fresh.
+keypad draft. Leaving the method clears its session so the next opening starts fresh.
 Small windows or large text offer status/details dialogs; **Open viewfinder**
 opens a scrollable workspace in exceptionally constrained layouts. Help stays
 scrollable in its centered card. The top-right gear opens Settings at any time
@@ -55,12 +54,10 @@ outside another modal. Tap **Measurement units** to switch Metric/Imperial, or
 **Language** to select **English** or **Español**. Until a language is selected,
 Viewy follows the first supported device language in preference order, falling back
 to English. A manual selection overrides device preferences across restarts.
-Changes save automatically. Settings, diagnostics, tutorials, selection and height
-editing suspend camera/sensor work and discard incomplete endpoint pairs. Entered
-height, keypad draft and completed results remain available through Settings and
-Help. Backgrounding retains saved height/results but invalidates unfinished captures.
-Home clears the method, including height/results, while keeping app preferences and
-tutorial completion.
+Changes save automatically. Settings, diagnostics, tutorials, selection and input
+editing suspend camera/sensor work and discard incomplete endpoint pairs. Saved
+input and completed results remain available through Settings, Help and backgrounding.
+App preferences and tutorial completion survive method exit.
 Language and unit changes update the current screen in place. **Developer Options** contains
 a persistent **Enable diagnostics** preference (off by default) and **Erase all app data**.
 When enabled, hold **?** to open read-only method diagnostics; a normal tap always
