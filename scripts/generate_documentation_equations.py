@@ -2,7 +2,7 @@
 """Generate committed equation VectorDrawables; never used by Android/Gradle.
 
 In a temporary venv, install matplotlib==3.10.8, then run this script.
-Sources: docs/assets/known-height-equations.json (original LaTeX, in article order).
+Sources: docs/assets/known-height-equations.json and known-distance-equations.json.
 Mathtext typesets Computer Modern outlines; only the outer \\boxed is drawn here.
 No SVG transforms, fonts, text, or runtime math engine are needed on Android.
 Use --check to verify committed assets, --preview /tmp/equations.png to inspect.
@@ -77,7 +77,9 @@ def main():
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--preview', type=Path)
     args = parser.parse_args()
-    equations = json.loads((ROOT / 'docs/assets/known-height-equations.json').read_text())
+    assets = ROOT / 'docs/assets'
+    equations = (json.loads((assets / 'known-height-equations.json').read_text())
+                 | json.loads((assets / 'known-distance-equations.json').read_text()))
     previews = []
     for name, source in equations.items():
         for language, latex in source.items():
